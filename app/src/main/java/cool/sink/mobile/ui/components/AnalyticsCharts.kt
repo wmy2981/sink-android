@@ -989,7 +989,10 @@ private fun MetricBarRow(
             .fillMaxWidth()
             .then(
                 if (clickableSlug) {
-                    Modifier.clickable { onSlugClick?.invoke(item.name) }
+                    Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { onSlugClick?.invoke(item.name) }
+                        .padding(horizontal = 6.dp, vertical = 4.dp)
                 } else {
                     Modifier
                 },
