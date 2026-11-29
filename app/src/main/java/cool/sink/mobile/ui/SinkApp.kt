@@ -95,7 +95,11 @@ fun SinkApp(container: AppContainer) {
         return
     }
 
-    SinkTheme(themeMode = current.themeMode, dynamicColor = current.dynamicColor) {
+    SinkTheme(
+        themeMode = current.themeMode,
+        dynamicColor = current.dynamicColor,
+        themePalette = current.themePalette,
+    ) {
         CompositionLocalProvider(LocalSettings provides current) {
             Surface(
                 modifier = Modifier.fillMaxSize(),

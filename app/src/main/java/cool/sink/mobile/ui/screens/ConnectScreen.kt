@@ -1,7 +1,5 @@
 package cool.sink.mobile.ui.screens
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,7 +37,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -54,6 +51,7 @@ import cool.sink.mobile.data.SinkRepository
 import cool.sink.mobile.ui.asString
 import cool.sink.mobile.ui.components.SinkLogo
 import cool.sink.mobile.ui.components.sinkTextFieldColors
+import cool.sink.mobile.ui.rememberOpenUrl
 import cool.sink.mobile.ui.vm.ConnectViewModel
 
 @Composable
@@ -64,7 +62,7 @@ fun ConnectScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var tokenVisible by remember { mutableStateOf(false) }
-    val context = LocalContext.current
+    val openUrl = rememberOpenUrl()
 
     LaunchedEffect(state.connected) {
         if (state.connected) onConnected()
@@ -189,13 +187,7 @@ fun ConnectScreen(
                 horizontalArrangement = Arrangement.Center,
             ) {
                 TextButton(
-                    onClick = {
-                        runCatching {
-                            context.startActivity(
-                                Intent(Intent.ACTION_VIEW, Uri.parse("https://sink.cool")),
-                            )
-                        }
-                    },
+                    onClick = { openUrl("https://sink.cool") },
                 ) {
                     Text(stringResource(R.string.connect_learn_more))
                 }

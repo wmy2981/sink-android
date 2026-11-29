@@ -16,7 +16,8 @@ import cool.sink.mobile.data.ThemeMode
 @Composable
 fun SinkTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
-    dynamicColor: Boolean = false,
+    dynamicColor: Boolean = true,
+    themePalette: ThemePalette = ThemePalette.SINK_GREEN,
     content: @Composable () -> Unit,
 ) {
     val darkTheme = when (themeMode) {
@@ -29,8 +30,7 @@ fun SinkTheme(
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
 
-        darkTheme -> DarkColors
-        else -> LightColors
+        else -> themePalette.colorScheme(darkTheme)
     }
 
     // enableEdgeToEdge() only looks at the system night mode, so a forced in-app theme has to

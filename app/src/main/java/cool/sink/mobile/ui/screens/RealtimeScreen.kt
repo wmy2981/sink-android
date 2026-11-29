@@ -77,6 +77,7 @@ import cool.sink.mobile.R
 import cool.sink.mobile.data.RealtimeLocation
 import cool.sink.mobile.data.RealtimeLogEvent
 import cool.sink.mobile.data.SinkRepository
+import cool.sink.mobile.ui.LocalSettings
 import cool.sink.mobile.ui.asString
 import cool.sink.mobile.ui.components.CountersRow
 import cool.sink.mobile.ui.components.ErrorBannerCard
@@ -98,13 +99,14 @@ fun RealtimeScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
+    val refreshSeconds = LocalSettings.current.realtimeRefreshSeconds.coerceIn(5, 60)
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
 
-    LaunchedEffect(lifecycleOwner, state.paused) {
+    LaunchedEffect(lifecycleOwner, state.paused, refreshSeconds) {
         if (state.paused) return@LaunchedEffect
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
-                delay(10_000L)
+                delay(refreshSeconds * 1_000L)
                 viewModel.refresh(silent = true)
             }
         }
@@ -171,6 +173,7 @@ fun RealtimeScreen(
                             RealtimeStatusBadge(
                                 paused = state.paused,
                                 hasError = state.hasAnyError,
+                                refreshSeconds = refreshSeconds,
                             )
                         }
                     }
@@ -342,7 +345,11 @@ private fun realtimeWindowLabelRes(window: RealtimeWindow): Int = when (window) 
 }
 
 @Composable
-private fun RealtimeStatusBadge(paused: Boolean, hasError: Boolean) {
+private fun RealtimeStatusBadge(
+    paused: Boolean,
+    hasError: Boolean,
+    refreshSeconds: Int,
+) {
     val dotColor = when {
         hasError -> MaterialTheme.colorScheme.error
         paused -> MaterialTheme.colorScheme.outline
@@ -359,13 +366,11 @@ private fun RealtimeStatusBadge(paused: Boolean, hasError: Boolean) {
     } else {
         1f
     }
-    val label = stringResource(
-        when {
-            hasError -> R.string.realtime_status_error
-            paused -> R.string.realtime_status_paused
-            else -> R.string.realtime_status_live
-        },
-    )
+    val label = when {
+        hasError -> stringResource(R.string.realtime_status_error)
+        paused -> stringResource(R.string.realtime_status_paused)
+        else -> stringResource(R.string.realtime_status_live, refreshSeconds)
+    }
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,

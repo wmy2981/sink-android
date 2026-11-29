@@ -1,8 +1,16 @@
 package cool.sink.mobile.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings as AndroidSettings
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -13,14 +21,24 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.CleaningServices
+import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.OpenInBrowser
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -32,13 +50,17 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,20 +69,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cool.sink.mobile.BuildConfig
 import cool.sink.mobile.R
+import cool.sink.mobile.data.SUPPORTED_PAGE_SIZES
+import cool.sink.mobile.data.SUPPORTED_REALTIME_INTERVALS
 import cool.sink.mobile.data.SettingsStore
 import cool.sink.mobile.data.SinkRepository
 import cool.sink.mobile.data.ThemeMode
 import cool.sink.mobile.ui.components.ConfirmDialog
 import cool.sink.mobile.ui.components.SinkLogo
-import cool.sink.mobile.ui.openUrl
+import cool.sink.mobile.ui.rememberOpenUrl
+import cool.sink.mobile.ui.theme.ThemePalette
 import cool.sink.mobile.ui.vm.SettingsViewModel
 
 @Composable
@@ -76,9 +104,17 @@ fun SettingsScreen(
     val disconnected by viewModel.disconnected.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
+    val openUrl = rememberOpenUrl()
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
     var showDisconnectDialog by remember { mutableStateOf(false) }
     val notConnected = stringResource(R.string.settings_not_connected)
     val notVerified = stringResource(R.string.settings_not_verified)
+    val dynamicActive = settings.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val darkTheme = when (settings.themeMode) {
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+    }
 
     LaunchedEffect(Unit) {
         viewModel.messages.collect { snackbarHostState.showSnackbar(it.resolve(context)) }
@@ -93,9 +129,13 @@ fun SettingsScreen(
                 title = { Text(stringResource(R.string.settings_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                        Icon(
+                            Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = stringResource(R.string.action_back),
+                        )
                     }
                 },
+                scrollBehavior = scrollBehavior,
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -104,12 +144,13 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                 shape = MaterialTheme.shapes.extraLarge,
             ) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -120,11 +161,15 @@ fun SettingsScreen(
                             Text(
                                 text = settings.baseUrl.ifBlank { notConnected },
                                 style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                             Text(
                                 text = settings.email.ifBlank { notVerified },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
@@ -140,6 +185,13 @@ fun SettingsScreen(
                         Text(
                             text = authMethodLabel(settings.authMethod),
                             style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                    if (settings.baseUrl.isNotBlank()) {
+                        LinkRow(
+                            icon = Icons.Outlined.Dashboard,
+                            label = stringResource(R.string.settings_open_web_dashboard),
+                            onClick = { openUrl(settings.baseUrl.trimEnd('/') + "/dashboard") },
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -170,57 +222,185 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    ThemeMode.entries.forEach { mode ->
-                        FilterChip(
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    ThemeMode.entries.forEachIndexed { index, mode ->
+                        SegmentedButton(
                             selected = settings.themeMode == mode,
                             onClick = { viewModel.setThemeMode(mode) },
-                            label = { Text(themeLabel(mode)) },
+                            shape = SegmentedButtonDefaults.itemShape(index = index, count = ThemeMode.entries.size),
+                            label = {
+                                Text(
+                                    text = themeLabel(mode),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
                         )
                     }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        Icons.Outlined.DarkMode,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
+                SwitchRow(
+                    icon = Icons.Outlined.DarkMode,
+                    title = stringResource(R.string.label_dynamic_color),
+                    subtitle = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        stringResource(R.string.dynamic_color_hint)
+                    } else {
+                        stringResource(R.string.dynamic_color_unsupported)
+                    },
+                    checked = dynamicActive,
+                    enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
+                    onCheckedChange = viewModel::setDynamicColor,
+                )
+                HorizontalDivider()
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(R.string.label_material_palette),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.label_dynamic_color), style = MaterialTheme.typography.bodyLarge)
+                    if (dynamicActive) {
                         Text(
-                            text = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                                stringResource(R.string.dynamic_color_hint)
-                            } else {
-                                stringResource(R.string.dynamic_color_unsupported)
-                            },
+                            text = stringResource(R.string.material_palette_dynamic_override),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Switch(
-                        checked = settings.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
-                        onCheckedChange = viewModel::setDynamicColor,
-                        enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        ThemePalette.entries.forEach { palette ->
+                            val selected = !dynamicActive && settings.themePalette == palette
+                            PaletteSwatch(
+                                palette = palette,
+                                darkTheme = darkTheme,
+                                selected = selected,
+                                onClick = { viewModel.setThemePalette(palette) },
+                            )
+                        }
+                    }
+                }
+            }
+
+            SettingsCard(icon = Icons.Outlined.Tune, title = stringResource(R.string.section_preferences)) {
+                SwitchRow(
+                    icon = Icons.Outlined.OpenInBrowser,
+                    title = stringResource(R.string.pref_in_app_browser),
+                    subtitle = stringResource(R.string.pref_in_app_browser_hint),
+                    checked = settings.openLinksInAppBrowser,
+                    onCheckedChange = viewModel::setOpenLinksInAppBrowser,
+                )
+                HorizontalDivider()
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = stringResource(R.string.pref_links_page_size),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = stringResource(R.string.pref_links_page_size_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        SUPPORTED_PAGE_SIZES.forEach { size ->
+                            FilterChip(
+                                selected = settings.linksPageSize == size,
+                                onClick = { viewModel.setLinksPageSize(size) },
+                                label = { Text(stringResource(R.string.pref_page_size_item, size)) },
+                            )
+                        }
+                    }
+                }
+                HorizontalDivider()
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Outlined.Bolt,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = stringResource(R.string.pref_realtime_interval),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        SUPPORTED_REALTIME_INTERVALS.forEach { seconds ->
+                            FilterChip(
+                                selected = settings.realtimeRefreshSeconds == seconds,
+                                onClick = { viewModel.setRealtimeRefreshSeconds(seconds) },
+                                label = { Text(stringResource(R.string.pref_seconds_value, seconds)) },
+                            )
+                        }
+                    }
+                }
+                HorizontalDivider()
+                SwitchRow(
+                    icon = Icons.Outlined.Image,
+                    title = stringResource(R.string.pref_show_favicons),
+                    subtitle = stringResource(R.string.pref_show_favicons_hint),
+                    checked = settings.showFavicons,
+                    onCheckedChange = viewModel::setShowFavicons,
+                )
+                LinkRow(
+                    icon = Icons.Outlined.CleaningServices,
+                    label = stringResource(R.string.pref_clear_favicon_cache),
+                    trailingIcon = null,
+                    onClick = viewModel::clearFavicons,
+                )
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    LinkRow(
+                        icon = Icons.Outlined.Language,
+                        label = stringResource(R.string.pref_app_language),
+                        onClick = {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(
+                                        AndroidSettings.ACTION_APP_LOCALE_SETTINGS,
+                                        Uri.fromParts("package", context.packageName, null),
+                                    ),
+                                )
+                            }
+                        },
                     )
                 }
             }
 
             SettingsCard(icon = Icons.Outlined.Info, title = stringResource(R.string.section_about)) {
-                InfoLine(stringResource(R.string.label_version), "v${BuildConfig.VERSION_NAME}")
+                InfoLine(
+                    stringResource(R.string.label_version),
+                    "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                )
+                InfoLine(
+                    stringResource(R.string.label_tech_stack),
+                    "Jetpack Compose · Material 3",
+                )
+                HorizontalDivider()
+                LinkRow(
+                    icon = Icons.Outlined.Code,
+                    label = stringResource(R.string.link_android_project),
+                    onClick = { openUrl("https://github.com/wmy2981/sink-android") },
+                )
                 LinkRow(
                     icon = Icons.Outlined.Link,
                     label = stringResource(R.string.link_sink_project),
-                    onClick = { openUrl(context, "https://github.com/ccbikai/Sink") },
+                    onClick = { openUrl("https://github.com/ccbikai/Sink") },
                 )
                 LinkRow(
                     icon = Icons.AutoMirrored.Outlined.OpenInNew,
                     label = stringResource(R.string.link_sink_docs),
-                    onClick = { openUrl(context, "https://sink.cool") },
+                    onClick = { openUrl("https://sink.cool") },
                 )
                 Text(
                     text = stringResource(R.string.about_blurb),
@@ -259,7 +439,7 @@ private fun SettingsCard(
     content: @Composable () -> Unit,
 ) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         shape = MaterialTheme.shapes.extraLarge,
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -279,6 +459,88 @@ private fun SettingsCard(
 }
 
 @Composable
+private fun SwitchRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    enabled: Boolean = true,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            enabled = enabled,
+        )
+    }
+}
+
+@Composable
+private fun PaletteSwatch(
+    palette: ThemePalette,
+    darkTheme: Boolean,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val swatchColor = if (darkTheme) palette.seedDark else palette.seedLight
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 4.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(swatchColor)
+                .then(
+                    if (selected) {
+                        Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                    } else {
+                        Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                    },
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Outlined.Check,
+                    contentDescription = null,
+                    tint = if (darkTheme) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+        Text(
+            text = stringResource(palette.labelRes),
+            style = MaterialTheme.typography.labelSmall,
+            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
 private fun InfoLine(label: String, value: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -287,7 +549,12 @@ private fun InfoLine(label: String, value: String) {
 }
 
 @Composable
-private fun LinkRow(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun LinkRow(
+    icon: ImageVector,
+    label: String,
+    trailingIcon: ImageVector? = Icons.AutoMirrored.Outlined.OpenInNew,
+    onClick: () -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -298,12 +565,14 @@ private fun LinkRow(icon: ImageVector, label: String, onClick: () -> Unit) {
         Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(10.dp))
         Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Icon(
-            Icons.AutoMirrored.Outlined.OpenInNew,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.outline,
-            modifier = Modifier.size(16.dp),
-        )
+        if (trailingIcon != null) {
+            Icon(
+                trailingIcon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.outline,
+                modifier = Modifier.size(16.dp),
+            )
+        }
     }
 }
 

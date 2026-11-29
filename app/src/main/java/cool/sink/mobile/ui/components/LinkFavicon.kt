@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import cool.sink.mobile.ui.LocalSettings
 import cool.sink.mobile.util.faviconUrlForHost
 import cool.sink.mobile.util.hostOfLink
 import java.net.HttpURLConnection
@@ -32,6 +33,10 @@ import kotlinx.coroutines.withContext
 
 /** Small memory cache so scrolling the list does not refetch every favicon. */
 private val faviconCache = object : LruCache<String, Bitmap>(64) {}
+
+fun clearFaviconCache() {
+    faviconCache.evictAll()
+}
 
 /**
  * Circular site icon for a link, matching the web dashboard's unavatar fallback chain.
@@ -43,7 +48,8 @@ fun LinkFavicon(
     modifier: Modifier = Modifier,
     size: Dp = 36.dp,
 ) {
-    val host = remember(url) { hostOfLink(url) }
+    val showFavicons = LocalSettings.current.showFavicons
+    val host = remember(url, showFavicons) { if (showFavicons) hostOfLink(url) else null }
     val faviconUrl = remember(host) { host?.let(::faviconUrlForHost) }
     val bitmap by produceState<Bitmap?>(
         initialValue = faviconUrl?.let { faviconCache.get(it) },

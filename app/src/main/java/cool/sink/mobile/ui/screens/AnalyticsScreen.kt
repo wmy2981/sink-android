@@ -72,7 +72,7 @@ import cool.sink.mobile.ui.components.TrendChartCard
 import cool.sink.mobile.ui.components.WeeklyHeatmapCard
 import cool.sink.mobile.ui.components.sinkTextFieldColors
 import cool.sink.mobile.ui.copyToClipboard
-import cool.sink.mobile.ui.openUrl
+import cool.sink.mobile.ui.rememberOpenUrl
 import cool.sink.mobile.ui.vm.AnalyticsViewModel
 import cool.sink.mobile.ui.vm.AnalyticsViewMode
 import cool.sink.mobile.ui.vm.MetricDimension
@@ -98,6 +98,7 @@ fun AnalyticsScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val openUrl = rememberOpenUrl()
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
@@ -189,7 +190,7 @@ fun AnalyticsScreen(
                                 scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.snackbar_copied)) }
                             },
                             onOpen = {
-                                if (!openUrl(context, shortUrl)) {
+                                if (!openUrl(shortUrl)) {
                                     scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.snackbar_no_browser)) }
                                 }
                             },

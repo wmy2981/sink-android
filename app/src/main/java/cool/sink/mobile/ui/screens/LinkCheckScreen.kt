@@ -76,7 +76,7 @@ import cool.sink.mobile.ui.asString
 import cool.sink.mobile.ui.components.ConfirmDialog
 import cool.sink.mobile.ui.components.EmptyState
 import cool.sink.mobile.ui.components.ErrorBannerCard
-import cool.sink.mobile.ui.openUrl
+import cool.sink.mobile.ui.rememberOpenUrl
 import cool.sink.mobile.ui.vm.LinkCheckTab
 import cool.sink.mobile.ui.vm.LinkCheckViewModel
 import cool.sink.mobile.util.decodeUrlForDisplay
@@ -94,6 +94,7 @@ fun LinkCheckScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val openUrl = rememberOpenUrl()
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
@@ -312,7 +313,7 @@ fun LinkCheckScreen(
                         LinkCheckResultCard(
                             item = item,
                             onOpenUrl = {
-                                if (!openUrl(context, item.url)) {
+                                if (!openUrl(item.url)) {
                                     scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.snackbar_no_browser)) }
                                 }
                             },

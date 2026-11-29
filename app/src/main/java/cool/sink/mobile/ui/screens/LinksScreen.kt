@@ -119,7 +119,7 @@ import cool.sink.mobile.ui.components.QrCodeDialog
 import cool.sink.mobile.ui.components.TagPill
 import cool.sink.mobile.ui.components.sinkTextFieldColors
 import cool.sink.mobile.ui.copyToClipboard
-import cool.sink.mobile.ui.openUrl
+import cool.sink.mobile.ui.rememberOpenUrl
 import cool.sink.mobile.ui.shareText
 import cool.sink.mobile.ui.vm.LinksViewModel
 import cool.sink.mobile.ui.vm.SortOption
@@ -145,6 +145,7 @@ fun LinksScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val openUrl = rememberOpenUrl()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
 
     var selectedLink by remember { mutableStateOf<Link?>(null) }
@@ -394,7 +395,7 @@ fun LinksScreen(
                                     onOpen = { selectedLink = link },
                                     onCopy = { copyLink(link) },
                                     onOpenTarget = {
-                                        if (!openUrl(context, link.url)) {
+                                        if (!openUrl(link.url)) {
                                             scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.snackbar_no_browser)) }
                                         }
                                     },
@@ -446,7 +447,7 @@ fun LinksScreen(
             shortUrl = shortUrl,
             onDismiss = { selectedLink = null },
             onCopy = { copyLink(link) },
-            onOpen = { if (!openUrl(context, shortUrl)) scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.snackbar_no_browser)) } },
+            onOpen = { if (!openUrl(shortUrl)) scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.snackbar_no_browser)) } },
             onShare = { shareText(context, shortUrl) },
             onQrCode = { qrUrl = shortUrl },
             onEdit = {
