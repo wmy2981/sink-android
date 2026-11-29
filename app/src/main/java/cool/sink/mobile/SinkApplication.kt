@@ -5,8 +5,13 @@ import android.content.Context
 import cool.sink.mobile.data.SettingsStore
 import cool.sink.mobile.data.SinkApiFactory
 import cool.sink.mobile.data.SinkRepository
+import cool.sink.mobile.ui.components.FaviconLoader
 
 class AppContainer(context: Context) {
+    init {
+        FaviconLoader.init(context)
+    }
+
     val settingsStore = SettingsStore(context)
     val repository = SinkRepository(settingsStore, SinkApiFactory())
 }

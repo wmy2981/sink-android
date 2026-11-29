@@ -83,6 +83,7 @@ class LinkEditViewModel(
         val loadFailed: Boolean = false,
         val transientError: UiText? = null,
         val saved: Boolean = false,
+        val hasUnsavedChanges: Boolean = false,
     ) {
         val imagePreviewUrl: String?
             get() = image.takeIf { it.isNotBlank() }?.let { resolveAssetUrl(baseUrl, it) }
@@ -97,8 +98,56 @@ class LinkEditViewModel(
     )
     val state: StateFlow<UiState> = _state.asStateFlow()
 
+    private data class FormSnapshot(
+        val url: String = "",
+        val slug: String = "",
+        val comment: String = "",
+        val expiration: Long? = null,
+        val tags: List<String> = emptyList(),
+        val title: String = "",
+        val description: String = "",
+        val image: String = "",
+        val apple: String = "",
+        val google: String = "",
+        val cloaking: Boolean = false,
+        val redirectWithQuery: Boolean = false,
+        val proxy: Boolean = false,
+        val unsafe: Boolean = false,
+        val passwordInput: String? = null,
+        val geo: List<GeoRule> = emptyList(),
+    )
+
     private var original: Link? = null
     private var originalUrl: String? = null
+    private var baseline: FormSnapshot = FormSnapshot()
+
+    private fun UiState.toSnapshot() = FormSnapshot(
+        url = url,
+        slug = slug,
+        comment = comment,
+        expiration = expiration,
+        tags = tags,
+        title = title,
+        description = description,
+        image = image,
+        apple = apple,
+        google = google,
+        cloaking = cloaking,
+        redirectWithQuery = redirectWithQuery,
+        proxy = proxy,
+        unsafe = unsafe,
+        passwordInput = passwordInput,
+        geo = geo,
+    )
+
+    private inline fun updateForm(crossinline transform: (UiState) -> UiState) {
+        _state.update { current ->
+            val updated = transform(current)
+            updated.copy(
+                hasUnsavedChanges = !updated.loading && !updated.loadFailed && updated.toSnapshot() != baseline,
+            )
+        }
+    }
 
     init {
         loadTags()
@@ -107,65 +156,65 @@ class LinkEditViewModel(
         if (linkSlug != null) loadLink(linkSlug)
     }
 
-    fun onUrlChange(value: String) = _state.update { it.copy(url = value, urlError = null) }
+    fun onUrlChange(value: String) = updateForm { it.copy(url = value, urlError = null) }
 
-    fun onSlugChange(value: String) = _state.update {
+    fun onSlugChange(value: String) = updateForm {
         it.copy(slug = value.trim().lowercase(), slugError = null)
     }
 
-    fun onCommentChange(value: String) = _state.update { it.copy(comment = value.take(MAX_COMMENT_LENGTH)) }
+    fun onCommentChange(value: String) = updateForm { it.copy(comment = value.take(MAX_COMMENT_LENGTH)) }
 
-    fun onExpirationChange(value: Long?) = _state.update { it.copy(expiration = value) }
+    fun onExpirationChange(value: Long?) = updateForm { it.copy(expiration = value) }
 
-    fun onTitleChange(value: String) = _state.update { it.copy(title = value.take(MAX_TITLE_LENGTH)) }
+    fun onTitleChange(value: String) = updateForm { it.copy(title = value.take(MAX_TITLE_LENGTH)) }
 
-    fun onDescriptionChange(value: String) = _state.update {
+    fun onDescriptionChange(value: String) = updateForm {
         it.copy(description = value.take(MAX_DESCRIPTION_LENGTH))
     }
 
-    fun onAppleChange(value: String) = _state.update { it.copy(apple = value, appleError = null) }
+    fun onAppleChange(value: String) = updateForm { it.copy(apple = value, appleError = null) }
 
-    fun onGoogleChange(value: String) = _state.update { it.copy(google = value, googleError = null) }
+    fun onGoogleChange(value: String) = updateForm { it.copy(google = value, googleError = null) }
 
-    fun onCloakingChange(enabled: Boolean) = _state.update {
+    fun onCloakingChange(enabled: Boolean) = updateForm {
         it.copy(cloaking = enabled, proxy = if (enabled) false else it.proxy)
     }
 
-    fun onProxyChange(enabled: Boolean) = _state.update {
+    fun onProxyChange(enabled: Boolean) = updateForm {
         it.copy(proxy = enabled, cloaking = if (enabled) false else it.cloaking)
     }
 
-    fun onRedirectWithQueryChange(enabled: Boolean) = _state.update { it.copy(redirectWithQuery = enabled) }
+    fun onRedirectWithQueryChange(enabled: Boolean) = updateForm { it.copy(redirectWithQuery = enabled) }
 
-    fun onUnsafeChange(enabled: Boolean) = _state.update { it.copy(unsafe = enabled) }
+    fun onUnsafeChange(enabled: Boolean) = updateForm { it.copy(unsafe = enabled) }
 
-    fun onPasswordChange(value: String) = _state.update {
+    fun onPasswordChange(value: String) = updateForm {
         it.copy(passwordInput = value.take(MAX_PASSWORD_LENGTH))
     }
 
-    fun clearPassword() = _state.update { it.copy(passwordInput = "") }
+    fun clearPassword() = updateForm { it.copy(passwordInput = "") }
 
-    fun addGeoRule() = _state.update { it.copy(geo = it.geo + GeoRule(), geoError = null) }
+    fun addGeoRule() = updateForm { it.copy(geo = it.geo + GeoRule(), geoError = null) }
 
-    fun updateGeoCountry(index: Int, country: String) = _state.update {
+    fun updateGeoCountry(index: Int, country: String) = updateForm {
         it.copy(
             geo = it.geo.mapIndexed { i, rule -> if (i == index) rule.copy(country = country) else rule },
             geoError = null,
         )
     }
 
-    fun updateGeoUrl(index: Int, url: String) = _state.update {
+    fun updateGeoUrl(index: Int, url: String) = updateForm {
         it.copy(
             geo = it.geo.mapIndexed { i, rule -> if (i == index) rule.copy(url = url) else rule },
             geoError = null,
         )
     }
 
-    fun removeGeoRule(index: Int) = _state.update {
+    fun removeGeoRule(index: Int) = updateForm {
         it.copy(geo = it.geo.filterIndexed { i, _ -> i != index }, geoError = null)
     }
 
-    fun clearImage() = _state.update { it.copy(image = "") }
+    fun clearImage() = updateForm { it.copy(image = "") }
 
     fun reportImageReadFailed() = _state.update {
         it.copy(transientError = UiText(R.string.error_image_read))
@@ -176,7 +225,7 @@ class LinkEditViewModel(
     fun addTag(raw: String) {
         val tag = normalizeTag(raw)
         if (tag.isEmpty()) return
-        _state.update { state ->
+        updateForm { state ->
             when {
                 state.tags.size >= MAX_TAGS -> state
                 tag.length > MAX_TAG_LENGTH -> state
@@ -186,11 +235,11 @@ class LinkEditViewModel(
         }
     }
 
-    fun removeTag(tag: String) = _state.update { it.copy(tags = it.tags - tag) }
+    fun removeTag(tag: String) = updateForm { it.copy(tags = it.tags - tag) }
 
     fun toggleTag(tag: String) {
         val normalized = normalizeTag(tag)
-        _state.update {
+        updateForm {
             if (it.tags.contains(normalized)) it.copy(tags = it.tags - normalized)
             else if (it.tags.size < MAX_TAGS) it.copy(tags = it.tags + normalized)
             else it
@@ -210,7 +259,7 @@ class LinkEditViewModel(
                 _state.update { it.copy(slugLength = fetched, slugLengthLoaded = true) }
                 fetched
             }
-            _state.update { it.copy(slug = randomSlug(length), slugError = null) }
+            updateForm { it.copy(slug = randomSlug(length), slugError = null) }
         }
     }
 
@@ -231,7 +280,7 @@ class LinkEditViewModel(
                         it.copy(generatingSlug = false, transientError = UiText(R.string.error_ai_failed))
                     }
                 } else {
-                    _state.update { it.copy(generatingSlug = false, slug = generated, slugError = null) }
+                    updateForm { it.copy(generatingSlug = false, slug = generated, slugError = null) }
                 }
             } catch (error: SinkException) {
                 _state.update { it.copy(generatingSlug = false, transientError = error.text) }
@@ -258,7 +307,7 @@ class LinkEditViewModel(
                         it.copy(generatingOg = false, transientError = UiText(R.string.error_ai_failed))
                     }
                 } else {
-                    _state.update {
+                    updateForm {
                         it.copy(
                             generatingOg = false,
                             title = title.ifEmpty { it.title },
@@ -291,7 +340,7 @@ class LinkEditViewModel(
         viewModelScope.launch {
             try {
                 val url = repository.uploadImage(snapshot.slug, bytes, mimeType)
-                _state.update { it.copy(uploadingImage = false, image = url) }
+                updateForm { it.copy(uploadingImage = false, image = url) }
             } catch (error: SinkException) {
                 _state.update { it.copy(uploadingImage = false, transientError = error.text) }
             }
@@ -390,7 +439,7 @@ class LinkEditViewModel(
                         ),
                     )
                 }
-                _state.update { it.copy(saving = false, saved = true) }
+                _state.update { it.copy(saving = false, saved = true, hasUnsavedChanges = false) }
             } catch (error: SinkException) {
                 val text = if (error.code == 409 && !snapshot.isEdit) {
                     UiText(R.string.error_slug_exists)
@@ -418,7 +467,7 @@ class LinkEditViewModel(
                 original = link
                 originalUrl = link.url
                 _state.update {
-                    it.copy(
+                    val loaded = it.copy(
                         loading = false,
                         slug = link.slug,
                         url = decodeUrlForDisplay(link.url),
@@ -438,7 +487,10 @@ class LinkEditViewModel(
                         geo = link.geo.orEmpty()
                             .map { (country, url) -> GeoRule(country, url) }
                             .sortedBy { rule -> rule.country },
+                        hasUnsavedChanges = false,
                     )
+                    baseline = loaded.toSnapshot()
+                    loaded
                 }
             } catch (error: SinkException) {
                 _state.update { it.copy(loading = false, error = error.text, loadFailed = true) }

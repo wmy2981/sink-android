@@ -34,8 +34,97 @@ interface SinkApi {
     @GET("api/link/tags")
     suspend fun tags(): List<TagCount>
 
+    @GET("api/link/count")
+    suspend fun countLinks(
+        @Query("status") status: String = "active",
+        @Query("tag") tag: String? = null,
+        @Query("q") query: String? = null,
+    ): LinkCountResponse
+
     @GET("api/stats/counters")
     suspend fun linkCounters(@Query("id") ids: String): LinkCountersResponse
+
+    @GET("api/stats/counters")
+    suspend fun statsCounters(
+        @Query("id") id: String? = null,
+        @Query("slug") slug: String? = null,
+        @Query("startAt") startAt: Long? = null,
+        @Query("endAt") endAt: Long? = null,
+    ): LinkCountersResponse
+
+    @GET("api/stats/views")
+    suspend fun statsViews(
+        @Query("unit") unit: String,
+        @Query("clientTimezone") clientTimezone: String,
+        @Query("id") id: String? = null,
+        @Query("slug") slug: String? = null,
+        @Query("startAt") startAt: Long? = null,
+        @Query("endAt") endAt: Long? = null,
+    ): ViewsResponse
+
+    @GET("api/stats/heatmap")
+    suspend fun statsHeatmap(
+        @Query("clientTimezone") clientTimezone: String,
+        @Query("id") id: String? = null,
+        @Query("slug") slug: String? = null,
+        @Query("startAt") startAt: Long? = null,
+        @Query("endAt") endAt: Long? = null,
+    ): HeatmapResponse
+
+    @GET("api/stats/metrics")
+    suspend fun statsMetrics(
+        @Query("type") type: String,
+        @Query("limit") limit: Int = 50,
+        @Query("id") id: String? = null,
+        @Query("slug") slug: String? = null,
+        @Query("startAt") startAt: Long? = null,
+        @Query("endAt") endAt: Long? = null,
+    ): MetricsResponse
+
+    @GET("api/logs/events")
+    suspend fun realtimeEvents(
+        @Query("limit") limit: Int = 100,
+        @Query("slug") slug: String? = null,
+        @Query("startAt") startAt: Long? = null,
+        @Query("endAt") endAt: Long? = null,
+    ): List<RealtimeLogEvent>
+
+    @GET("api/logs/locations")
+    suspend fun realtimeLocations(
+        @Query("limit") limit: Int = 50,
+        @Query("slug") slug: String? = null,
+        @Query("startAt") startAt: Long? = null,
+        @Query("endAt") endAt: Long? = null,
+    ): RealtimeLocationsResponse
+
+    @POST("api/link/check")
+    suspend fun checkLinks(@Body payload: LinkCheckRequest): LinkCheckResponse
+
+    @GET("api/link/export")
+    suspend fun exportLinks(
+        @Query("cursor") cursor: String? = null,
+        @Query("status") status: String = "all",
+    ): ExportLinksResponse
+
+    @POST("api/link/import")
+    suspend fun importLinks(@Body payload: ImportLinksPayload): ImportResult
+
+    @Headers("Accept: text/csv")
+    @GET("api/stats/export")
+    suspend fun exportAccessStats(
+        @Query("startAt") startAt: Long? = null,
+        @Query("endAt") endAt: Long? = null,
+        @Query("slug") slug: String? = null,
+    ): ResponseBody
+
+    @POST("api/backup")
+    suspend fun backup(): BackupResponse
+
+    @GET("api/link/migration/status")
+    suspend fun migrationStatus(): LinkMigrationStatus
+
+    @POST("api/link/migration/run")
+    suspend fun runMigration(@Body payload: LinkMigrationRunRequest): LinkMigrationRunResult
 
     @GET("api/link/query")
     suspend fun queryLink(@Query("slug") slug: String): Link

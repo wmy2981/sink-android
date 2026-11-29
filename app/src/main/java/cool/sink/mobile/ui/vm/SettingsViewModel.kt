@@ -11,6 +11,8 @@ import cool.sink.mobile.data.SettingsStore
 import cool.sink.mobile.data.SinkException
 import cool.sink.mobile.data.SinkRepository
 import cool.sink.mobile.data.ThemeMode
+import cool.sink.mobile.ui.components.clearFaviconCache
+import cool.sink.mobile.ui.theme.ThemePalette
 import cool.sink.mobile.util.UiText
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -65,6 +67,33 @@ class SettingsViewModel(
 
     fun setDynamicColor(enabled: Boolean) {
         viewModelScope.launch { settingsStore.setDynamicColor(enabled) }
+    }
+
+    fun setThemePalette(palette: ThemePalette) {
+        viewModelScope.launch { settingsStore.setThemePalette(palette) }
+    }
+
+    fun setOpenLinksInAppBrowser(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.setOpenLinksInAppBrowser(enabled) }
+    }
+
+    fun setLinksPageSize(pageSize: Int) {
+        viewModelScope.launch { settingsStore.setLinksPageSize(pageSize) }
+    }
+
+    fun setRealtimeRefreshSeconds(seconds: Int) {
+        viewModelScope.launch { settingsStore.setRealtimeRefreshSeconds(seconds) }
+    }
+
+    fun setShowFavicons(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.setShowFavicons(enabled) }
+    }
+
+    fun clearFavicons() {
+        viewModelScope.launch {
+            clearFaviconCache()
+            _messages.send(UiText(R.string.snackbar_cache_cleared))
+        }
     }
 
     fun disconnect() {

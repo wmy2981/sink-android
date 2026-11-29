@@ -4,6 +4,9 @@ import cool.sink.mobile.R
 import cool.sink.mobile.util.UiText
 import cool.sink.mobile.util.parseSlugDefaultLength
 import java.io.IOException
+import java.util.Locale
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
@@ -40,6 +43,159 @@ class SinkRepository(
         api().listLinks(limit = limit, cursor = cursor, sort = sort, tag = tag, status = status)
     }
 
+    /**
+     * Sink's `/api/link/list` accepts a single `tag` parameter. For multi-tag queries, fetch
+     * strictly bounded pages incrementally via [MultiTagPageState] instead of pulling every
+     * matching link up front.
+     */
+    suspend fun listLinksByTagsPage(
+        tags: Set<String>,
+        matchMode: TagMatchMode,
+        sort: String = "newest",
+        status: String = "active",
+        pageSize: Int = 20,
+        pageState: MultiTagPageState? = null,
+        tagCounts: List<TagCount> = emptyList(),
+    ): MultiTagPageResult {
+        if (tags.isEmpty()) {
+            return MultiTagPageResult(
+                links = emptyList(),
+                nextState = MultiTagPageState.AllTags(pivotTag = "", complete = true),
+                listComplete = true,
+            )
+        }
+        return when (matchMode) {
+            TagMatchMode.ALL -> listAllTagsPage(
+                tags = tags,
+                sort = sort,
+                status = status,
+                pageSize = pageSize,
+                initialState = pageState as? MultiTagPageState.AllTags,
+                tagCounts = tagCounts,
+            )
+            TagMatchMode.ANY -> listAnyTagsPage(
+                tags = tags,
+                sort = sort,
+                status = status,
+                pageSize = pageSize,
+                initialState = pageState as? MultiTagPageState.AnyTags,
+            )
+        }
+    }
+
+    private suspend fun listAllTagsPage(
+        tags: Set<String>,
+        sort: String,
+        status: String,
+        pageSize: Int,
+        initialState: MultiTagPageState.AllTags?,
+        tagCounts: List<TagCount>,
+    ): MultiTagPageResult {
+        val state = initialState ?: run {
+            val countMap = tagCounts.associate { it.name to it.count }
+            val pivot = tags.minByOrNull { countMap[it] ?: Int.MAX_VALUE } ?: tags.first()
+            MultiTagPageState.AllTags(pivotTag = pivot)
+        }
+        if (state.complete) {
+            return MultiTagPageResult(emptyList(), state, true)
+        }
+        val normalizedTags = tags.map { it.trim().lowercase(Locale.ROOT) }.filter { it.isNotEmpty() }.toSet()
+        val fetchLimit = (pageSize * 2).coerceIn(40, 100)
+        val collected = mutableListOf<Link>()
+        val seen = state.seenSlugs.toMutableSet()
+        var cursor = state.cursor
+        var complete = false
+        var requests = 0
+
+        while (collected.size < pageSize && !complete && requests < 3) {
+            currentCoroutineContext().ensureActive()
+            val page = wrap {
+                api().listLinks(
+                    limit = fetchLimit,
+                    cursor = cursor,
+                    sort = sort,
+                    tag = state.pivotTag,
+                    status = status,
+                )
+            }
+            requests++
+            for (link in page.links) {
+                if (link.matchesAllNormalizedTags(normalizedTags) && seen.add(link.slug)) {
+                    collected.add(link)
+                }
+            }
+            val nextCursor = page.cursor
+            if (page.listComplete || nextCursor.isNullOrBlank() || nextCursor == cursor) {
+                complete = true
+                cursor = null
+            } else {
+                cursor = nextCursor
+            }
+        }
+
+        val nextState = state.copy(cursor = cursor, complete = complete, seenSlugs = seen)
+        return MultiTagPageResult(collected, nextState, complete)
+    }
+
+    private suspend fun listAnyTagsPage(
+        tags: Set<String>,
+        sort: String,
+        status: String,
+        pageSize: Int,
+        initialState: MultiTagPageState.AnyTags?,
+    ): MultiTagPageResult {
+        val comparator = linkComparator(sort)
+        var streams = initialState?.streams ?: tags.associateWith { TagStreamState() }
+        var seen = initialState?.seenSlugs ?: emptySet()
+        val emitted = mutableListOf<Link>()
+        var rounds = 0
+
+        while (rounds < 2) {
+            val updated = streams.toMutableMap()
+            for ((tag, stream) in streams) {
+                if (stream.buffer.isEmpty() && !stream.complete) {
+                    currentCoroutineContext().ensureActive()
+                    val page = wrap {
+                        api().listLinks(
+                            limit = pageSize,
+                            cursor = stream.cursor,
+                            sort = sort,
+                            tag = tag,
+                            status = status,
+                        )
+                    }
+                    val nextCursor = page.cursor
+                    val done = page.listComplete || nextCursor.isNullOrBlank() || nextCursor == stream.cursor
+                    val sortedLinks = page.links
+                        .filterNot { it.slug in seen }
+                        .sortedWith(comparator)
+                    updated[tag] = TagStreamState(
+                        cursor = if (done) null else nextCursor,
+                        complete = done,
+                        buffer = sortedLinks,
+                    )
+                }
+            }
+            val (merged, remainingStreams, nextSeen) = mergeAnyTagStreams(
+                streams = updated,
+                seenSlugs = seen,
+                sortApiValue = sort,
+                pageSize = pageSize - emitted.size,
+            )
+            emitted.addAll(merged)
+            streams = remainingStreams
+            seen = nextSeen
+            rounds++
+
+            val allDone = streams.values.all { it.complete && it.buffer.isEmpty() }
+            if (emitted.isNotEmpty() || allDone) break
+        }
+
+        val listComplete = streams.values.all { it.complete && it.buffer.isEmpty() }
+        val nextState = MultiTagPageState.AnyTags(streams = streams, seenSlugs = seen)
+        return MultiTagPageResult(emitted, nextState, listComplete)
+    }
+
     suspend fun searchLinks(query: String): List<SearchItem> {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return emptyList()
@@ -59,12 +215,15 @@ class SinkRepository(
         val results = LinkedHashMap<String, SearchItem>()
         var cursor: String? = null
         var pages = 0
-        while (pages < 10) {
+        while (pages < 15 && results.size < 50) {
+            currentCoroutineContext().ensureActive()
             val page = wrap {
-                api().listLinks(limit = 1000, cursor = cursor, sort = "newest", status = "all")
+                api().listLinks(limit = 200, cursor = cursor, sort = "newest", status = "all")
             }
             page.links
+                .asSequence()
                 .filter { it.matchesQuery(query) }
+                .take(50 - results.size)
                 .forEach { link ->
                     results[link.slug] = SearchItem(
                         slug = link.slug,
@@ -74,17 +233,146 @@ class SinkRepository(
                     )
                 }
             pages++
-            if (page.listComplete || page.cursor == null) break
-            cursor = page.cursor
+            val nextCursor = page.cursor
+            if (page.listComplete || nextCursor.isNullOrBlank() || nextCursor == cursor) break
+            cursor = nextCursor
         }
         return results.values.toList()
     }
 
     suspend fun tags(): List<TagCount> = wrap { api().tags() }
 
+    suspend fun countLinks(
+        status: String = "active",
+        tag: String? = null,
+        query: String? = null,
+    ): Int = wrap { api().countLinks(status = status, tag = tag, query = query).count }
+
     suspend fun linkCounters(ids: List<String>): List<LinkCounters> {
         if (ids.isEmpty()) return emptyList()
         return wrap { api().linkCounters(ids.joinToString(",")).data.orEmpty() }
+    }
+
+    suspend fun statsCounters(
+        id: String? = null,
+        slug: String? = null,
+        startAt: Long? = null,
+        endAt: Long? = null,
+    ): LinkCounters = wrap {
+        api().statsCounters(id = id, slug = slug, startAt = startAt, endAt = endAt)
+            .data?.firstOrNull() ?: LinkCounters()
+    }
+
+    suspend fun statsViews(
+        unit: String,
+        clientTimezone: String,
+        id: String? = null,
+        slug: String? = null,
+        startAt: Long? = null,
+        endAt: Long? = null,
+    ): List<ViewDataPoint> = wrap {
+        api().statsViews(
+            unit = unit,
+            clientTimezone = clientTimezone,
+            id = id,
+            slug = slug,
+            startAt = startAt,
+            endAt = endAt,
+        ).data.orEmpty()
+    }
+
+    suspend fun statsHeatmap(
+        clientTimezone: String,
+        id: String? = null,
+        slug: String? = null,
+        startAt: Long? = null,
+        endAt: Long? = null,
+    ): List<HeatmapDataPoint> = wrap {
+        api().statsHeatmap(
+            clientTimezone = clientTimezone,
+            id = id,
+            slug = slug,
+            startAt = startAt,
+            endAt = endAt,
+        ).data.orEmpty()
+    }
+
+    suspend fun statsMetrics(
+        type: String,
+        limit: Int = 50,
+        id: String? = null,
+        slug: String? = null,
+        startAt: Long? = null,
+        endAt: Long? = null,
+    ): List<MetricItem> = wrap {
+        api().statsMetrics(
+            type = type,
+            limit = limit,
+            id = id,
+            slug = slug,
+            startAt = startAt,
+            endAt = endAt,
+        ).data.orEmpty()
+    }
+
+    suspend fun realtimeEvents(
+        limit: Int = 100,
+        slug: String? = null,
+        startAt: Long? = null,
+        endAt: Long? = null,
+    ): List<RealtimeLogEvent> = wrap {
+        api().realtimeEvents(limit = limit, slug = slug, startAt = startAt, endAt = endAt)
+    }
+
+    suspend fun realtimeLocations(
+        limit: Int = 50,
+        slug: String? = null,
+        startAt: Long? = null,
+        endAt: Long? = null,
+    ): List<RealtimeLocation> = wrap {
+        api().realtimeLocations(limit = limit, slug = slug, startAt = startAt, endAt = endAt).data.orEmpty()
+    }
+
+    suspend fun checkLinks(
+        cursor: String? = null,
+        limit: Int = 6,
+        timeout: Int = 6,
+    ): LinkCheckResponse = wrap {
+        api().checkLinks(LinkCheckRequest(cursor = cursor, limit = limit, timeout = timeout))
+    }
+
+    suspend fun exportLinks(
+        cursor: String? = null,
+        status: String = "all",
+    ): ExportLinksResponse = wrap {
+        api().exportLinks(cursor = cursor, status = status)
+    }
+
+    suspend fun importLinks(payload: ImportLinksPayload): ImportResult = wrap {
+        api().importLinks(payload)
+    }
+
+    suspend fun exportAccessStats(
+        startAt: Long? = null,
+        endAt: Long? = null,
+        slug: String? = null,
+    ): String = wrap {
+        api().exportAccessStats(startAt = startAt, endAt = endAt, slug = slug).use { it.string() }
+    }
+
+    suspend fun backup(): BackupResponse = wrap {
+        api().backup()
+    }
+
+    suspend fun migrationStatus(): LinkMigrationStatus = wrap {
+        api().migrationStatus()
+    }
+
+    suspend fun runMigration(
+        cursor: String? = null,
+        force: Boolean = false,
+    ): LinkMigrationRunResult = wrap {
+        api().runMigration(LinkMigrationRunRequest(cursor = cursor, force = force))
     }
 
     suspend fun link(slug: String): Link = wrap { api().queryLink(slug) }

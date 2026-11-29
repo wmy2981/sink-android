@@ -1,7 +1,5 @@
 package cool.sink.mobile.ui.screens
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,10 +15,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Key
-import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -39,7 +37,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -54,6 +51,7 @@ import cool.sink.mobile.data.SinkRepository
 import cool.sink.mobile.ui.asString
 import cool.sink.mobile.ui.components.SinkLogo
 import cool.sink.mobile.ui.components.sinkTextFieldColors
+import cool.sink.mobile.ui.rememberOpenUrl
 import cool.sink.mobile.ui.vm.ConnectViewModel
 
 @Composable
@@ -64,7 +62,7 @@ fun ConnectScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var tokenVisible by remember { mutableStateOf(false) }
-    val context = LocalContext.current
+    val openUrl = rememberOpenUrl()
 
     LaunchedEffect(state.connected) {
         if (state.connected) onConnected()
@@ -99,7 +97,7 @@ fun ConnectScreen(
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.connect_field_url)) },
                 placeholder = { Text("https://sink.example.com") },
-                leadingIcon = { Icon(Icons.Outlined.Link, contentDescription = null) },
+                leadingIcon = { Icon(Icons.Rounded.Link, contentDescription = null) },
                 singleLine = true,
                 shape = MaterialTheme.shapes.large,
                 colors = sinkTextFieldColors(),
@@ -115,14 +113,14 @@ fun ConnectScreen(
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.connect_field_token)) },
                 placeholder = { Text("NUXT_SITE_TOKEN") },
-                leadingIcon = { Icon(Icons.Outlined.Key, contentDescription = null) },
+                leadingIcon = { Icon(Icons.Rounded.Key, contentDescription = null) },
                 trailingIcon = {
                     IconButton(onClick = { tokenVisible = !tokenVisible }) {
                         Icon(
                             imageVector = if (tokenVisible) {
-                                Icons.Outlined.VisibilityOff
+                                Icons.Rounded.VisibilityOff
                             } else {
-                                Icons.Outlined.Visibility
+                                Icons.Rounded.Visibility
                             },
                             contentDescription = if (tokenVisible) stringResource(R.string.cd_hide_token) else stringResource(R.string.cd_show_token),
                         )
@@ -189,13 +187,7 @@ fun ConnectScreen(
                 horizontalArrangement = Arrangement.Center,
             ) {
                 TextButton(
-                    onClick = {
-                        runCatching {
-                            context.startActivity(
-                                Intent(Intent.ACTION_VIEW, Uri.parse("https://sink.cool")),
-                            )
-                        }
-                    },
+                    onClick = { openUrl("https://sink.cool") },
                 ) {
                     Text(stringResource(R.string.connect_learn_more))
                 }

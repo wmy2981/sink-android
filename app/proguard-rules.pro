@@ -15,3 +15,4 @@
 -keepclasseswithmembers class cool.sink.mobile.data.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
+-keep class cool.sink.mobile.data.**Serializer { *; }
