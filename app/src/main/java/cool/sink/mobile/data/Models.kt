@@ -144,6 +144,112 @@ data class RealtimeLocationsResponse(
 )
 
 @Serializable
+data class LinkCheckRequest(
+    val cursor: String? = null,
+    val limit: Int = 6,
+    val timeout: Int = 6,
+)
+
+@Serializable
+data class LinkCheckResult(
+    val slug: String,
+    val url: String,
+    val status: Int = 0,
+    val ok: Boolean = false,
+    val error: String? = null,
+    val duration: Long = 0,
+    val checkedAt: String = "",
+)
+
+@Serializable
+data class LinkCheckResponse(
+    val results: List<LinkCheckResult> = emptyList(),
+    val cursor: String? = null,
+    @SerialName("list_complete") val listComplete: Boolean = true,
+)
+
+@Serializable
+data class ExportLinksResponse(
+    val version: String = "1.0",
+    val exportedAt: String = "",
+    val count: Int = 0,
+    val links: List<Link> = emptyList(),
+    val cursor: String? = null,
+    @SerialName("list_complete") val listComplete: Boolean = true,
+)
+
+@Serializable
+data class ImportLinksPayload(
+    val version: String = "1.0",
+    val links: List<Link>,
+)
+
+@Serializable
+data class ImportResultItem(
+    val index: Int = 0,
+    val slug: String = "",
+    val url: String = "",
+    val reason: String? = null,
+)
+
+@Serializable
+data class ImportResult(
+    val success: Int = 0,
+    val skipped: Int = 0,
+    val failed: Int = 0,
+    val successItems: List<ImportResultItem> = emptyList(),
+    val skippedItems: List<ImportResultItem> = emptyList(),
+    val failedItems: List<ImportResultItem> = emptyList(),
+)
+
+@Serializable
+data class BackupResponse(
+    val success: Boolean = false,
+    val message: String = "",
+)
+
+@Serializable
+data class LinkMigrationMarker(
+    val version: Int = 1,
+    val completedAt: String = "",
+    val scanned: Int = 0,
+    val inserted: Int = 0,
+    val skipped: Int = 0,
+    val expired: Int = 0,
+)
+
+@Serializable
+data class LinkMigrationStatus(
+    val completed: Boolean = false,
+    val marker: LinkMigrationMarker? = null,
+)
+
+@Serializable
+data class LinkMigrationRunRequest(
+    val cursor: String? = null,
+    val force: Boolean = false,
+)
+
+@Serializable
+data class LinkMigrationFailedItem(
+    val key: String = "",
+    val reason: String = "",
+)
+
+@Serializable
+data class LinkMigrationRunResult(
+    val completed: Boolean = false,
+    @SerialName("list_complete") val listComplete: Boolean = true,
+    val cursor: String? = null,
+    val scanned: Int = 0,
+    val inserted: Int = 0,
+    val skipped: Int = 0,
+    val expired: Int = 0,
+    val failed: Int = 0,
+    val failedItems: List<LinkMigrationFailedItem> = emptyList(),
+)
+
+@Serializable
 data class VerifyResponse(
     val name: String = "Sink",
     val url: String = "",

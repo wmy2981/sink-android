@@ -250,4 +250,72 @@ class SinkApiFactoryTest {
             assertEquals(9L, loc.count)
         }
     }
+
+    @Test
+    fun `checkLinks sends request body and parses results`() {
+        server.enqueue(
+            MockResponse().setResponseCode(200).setHeader("Content-Type", "application/json")
+                .setBody(
+                    """{"results":[{"slug":"ok1","url":"https://example.com","status":200,"ok":true,"duration":120,"checkedAt":"2026-06-15T00:00:00Z"},{"slug":"bad1","url":"https://bad.invalid","status":404,"ok":false,"error":"Not Found","duration":85,"checkedAt":"2026-06-15T00:00:01Z"}],"cursor":"c2","list_complete":false}""",
+                ),
+        )
+
+        val api = factory.create(server.url("/").toString(), "token")
+        val response = kotlinx.coroutines.runBlocking {
+            api.checkLinks(cool.sink.mobile.data.LinkCheckRequest(cursor = "c1", limit = 6, timeout = 8))
+        }
+
+        val req = server.takeRequest()
+        assertEquals("/api/link/check", req.requestUrl?.encodedPath)
+        val reqBody = Json.parseToJsonElement(req.body.readUtf8()).jsonObject
+        assertEquals("c1", reqBody["cursor"]?.toString()?.trim('"'))
+        assertEquals("6", reqBody["limit"]?.toString())
+        assertEquals("8", reqBody["timeout"]?.toString())
+        assertEquals(2, response.results.size)
+        assertFalse(response.listComplete)
+        assertEquals("c2", response.cursor)
+    }
+
+    @Test
+    fun `migrate endpoints parse export, import, backup, and migration status`() {
+        server.enqueue(
+            MockResponse().setResponseCode(200).setHeader("Content-Type", "application/json")
+                .setBody("""{"version":"1.0","count":1,"links":[{"slug":"a","url":"https://a.example"}],"list_complete":true}"""),
+        )
+        server.enqueue(
+            MockResponse().setResponseCode(200).setHeader("Content-Type", "application/json")
+                .setBody("""{"success":1,"skipped":0,"failed":0,"successItems":[{"index":0,"slug":"a","url":"https://a.example"}]}"""),
+        )
+        server.enqueue(
+            MockResponse().setResponseCode(200).setHeader("Content-Type", "text/csv")
+                .setBody("slug,url,viewer,views,referer\na,https://a.example,1,2,1\n"),
+        )
+        server.enqueue(
+            MockResponse().setResponseCode(200).setHeader("Content-Type", "application/json")
+                .setBody("""{"success":true,"message":"Backup completed successfully"}"""),
+        )
+        server.enqueue(
+            MockResponse().setResponseCode(200).setHeader("Content-Type", "application/json")
+                .setBody("""{"completed":true,"marker":{"version":1,"completedAt":"2026-06-15T00:00:00Z","scanned":10,"inserted":9,"skipped":1,"expired":0}}"""),
+        )
+
+        val api = factory.create(server.url("/").toString(), "token")
+        kotlinx.coroutines.runBlocking {
+            val exported = api.exportLinks(status = "all")
+            assertEquals(1, exported.links.size)
+
+            val imported = api.importLinks(cool.sink.mobile.data.ImportLinksPayload(links = exported.links))
+            assertEquals(1, imported.success)
+
+            val csv = api.exportAccessStats(startAt = 100L, endAt = 200L).use { it.string() }
+            assertTrue(csv.startsWith("slug,url"))
+
+            val backup = api.backup()
+            assertTrue(backup.success)
+
+            val migration = api.migrationStatus()
+            assertTrue(migration.completed)
+            assertEquals(10, migration.marker?.scanned)
+        }
+    }
 }

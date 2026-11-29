@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.FactCheck
 import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -42,8 +44,10 @@ import cool.sink.mobile.AppContainer
 import cool.sink.mobile.R
 import cool.sink.mobile.ui.screens.AnalyticsScreen
 import cool.sink.mobile.ui.screens.ConnectScreen
+import cool.sink.mobile.ui.screens.LinkCheckScreen
 import cool.sink.mobile.ui.screens.LinkEditScreen
 import cool.sink.mobile.ui.screens.LinksScreen
+import cool.sink.mobile.ui.screens.MigrateScreen
 import cool.sink.mobile.ui.screens.RealtimeScreen
 import cool.sink.mobile.ui.screens.SettingsScreen
 import cool.sink.mobile.ui.theme.SinkTheme
@@ -53,6 +57,8 @@ private object Routes {
     const val LINKS = "links"
     const val ANALYTICS = "analytics"
     const val REALTIME = "realtime"
+    const val CHECK = "check"
+    const val MIGRATE = "migrate"
     const val LINK_ANALYTICS = "analytics/link?slug={slug}"
     const val EDIT = "edit?slug={slug}"
     const val SETTINGS = "settings"
@@ -79,7 +85,7 @@ fun SinkApp(container: AppContainer) {
             }
             val backStackEntry by navController.currentBackStackEntryAsState()
             val currentRoute = backStackEntry?.destination?.route
-            val topLevelRoutes = setOf(Routes.LINKS, Routes.ANALYTICS, Routes.REALTIME)
+            val topLevelRoutes = setOf(Routes.LINKS, Routes.ANALYTICS, Routes.REALTIME, Routes.CHECK, Routes.MIGRATE)
             val showBottomBar = currentRoute in topLevelRoutes
 
             Scaffold(
@@ -128,6 +134,34 @@ fun SinkApp(container: AppContainer) {
                                 },
                                 icon = { Icon(Icons.Outlined.Bolt, contentDescription = null) },
                                 label = { Text(stringResource(R.string.nav_realtime)) },
+                            )
+                            NavigationBarItem(
+                                selected = backStackEntry?.destination?.hierarchy?.any { it.route == Routes.CHECK } == true,
+                                onClick = {
+                                    navController.navigate(Routes.CHECK) {
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                },
+                                icon = { Icon(Icons.Outlined.FactCheck, contentDescription = null) },
+                                label = { Text(stringResource(R.string.nav_check)) },
+                            )
+                            NavigationBarItem(
+                                selected = backStackEntry?.destination?.hierarchy?.any { it.route == Routes.MIGRATE } == true,
+                                onClick = {
+                                    navController.navigate(Routes.MIGRATE) {
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                },
+                                icon = { Icon(Icons.Outlined.Storage, contentDescription = null) },
+                                label = { Text(stringResource(R.string.nav_migrate)) },
                             )
                         }
                     }
@@ -211,6 +245,26 @@ fun SinkApp(container: AppContainer) {
                             onOpenLinkAnalytics = { slug ->
                                 navController.navigate("analytics/link?slug=${Uri.encode(slug)}")
                             },
+                        )
+                    }
+
+                    composable(Routes.CHECK) {
+                        LinkCheckScreen(
+                            repository = container.repository,
+                            onSettings = { navController.navigate(Routes.SETTINGS) },
+                            onEditLink = { slug ->
+                                navController.navigate("edit?slug=${Uri.encode(slug)}")
+                            },
+                            onAnalyticsLink = { slug ->
+                                navController.navigate("analytics/link?slug=${Uri.encode(slug)}")
+                            },
+                        )
+                    }
+
+                    composable(Routes.MIGRATE) {
+                        MigrateScreen(
+                            repository = container.repository,
+                            onSettings = { navController.navigate(Routes.SETTINGS) },
                         )
                     }
 

@@ -1,0 +1,129 @@
+package cool.sink.mobile.util
+
+import cool.sink.mobile.data.ExportLinksResponse
+import cool.sink.mobile.data.ImportResult
+import cool.sink.mobile.data.ImportResultItem
+import cool.sink.mobile.data.Link
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.jsonObject
+
+private val exportJson = Json {
+    ignoreUnknownKeys = true
+    explicitNulls = false
+    prettyPrint = true
+}
+
+private val filenameTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")
+
+fun createExportFilename(
+    prefix: String,
+    extension: String,
+    now: Instant = Instant.now(),
+    zone: ZoneId = ZoneId.systemDefault(),
+): String {
+    val stamp = now.atZone(zone).format(filenameTimeFormatter)
+    return "$prefix-$stamp.$extension"
+}
+
+sealed interface ImportParseResult {
+    data class Valid(val data: ExportLinksResponse) : ImportParseResult
+    data object InvalidJson : ImportParseResult
+    data object MissingLinks : ImportParseResult
+    data class ValidationFailed(val errors: List<String>) : ImportParseResult
+}
+
+fun parseAndValidateImportJson(rawJson: String): ImportParseResult {
+    val parsed = runCatching {
+        exportJson.decodeFromString(ExportLinksResponse.serializer(), rawJson)
+    }.getOrNull() ?: return ImportParseResult.InvalidJson
+
+    if (parsed.links.isEmpty()) {
+        return ImportParseResult.MissingLinks
+    }
+
+    val errors = mutableListOf<String>()
+    parsed.links.forEachIndexed { index, link ->
+        if (link.slug.isBlank()) {
+            errors += "links[$index].slug: missing slug"
+        }
+        if (!isValidHttpUrl(link.url)) {
+            errors += "links[$index].url: invalid http(s) URL"
+        }
+        if (errors.size >= 10) return@forEachIndexed
+    }
+
+    return if (errors.isNotEmpty()) {
+        ImportParseResult.ValidationFailed(errors)
+    } else {
+        ImportParseResult.Valid(parsed)
+    }
+}
+
+fun serializeLinksExport(links: List<Link>, now: Instant = Instant.now()): String {
+    val payload = ExportLinksResponse(
+        version = "1.0",
+        exportedAt = now.toString(),
+        count = links.size,
+        links = links,
+        cursor = null,
+        listComplete = true,
+    )
+    return exportJson.encodeToString(payload)
+}
+
+fun serializeFailedImportLinks(
+    failedItems: List<ImportResultItem>,
+    sourceLinks: List<Link>,
+    now: Instant = Instant.now(),
+): String {
+    val objects = failedItems.mapNotNull { item ->
+        val original = sourceLinks.getOrNull(item.index) ?: return@mapNotNull null
+        val element = exportJson.encodeToJsonElement(Link.serializer(), original).jsonObject
+        buildJsonObject {
+            element.forEach { (k, v) -> put(k, v) }
+            put("_importError", JsonPrimitive(item.reason.orEmpty()))
+        }
+    }
+    val wrapper = buildJsonObject {
+        put("version", JsonPrimitive("1.0"))
+        put("exportedAt", JsonPrimitive(now.toString()))
+        put("count", JsonPrimitive(objects.size))
+        put("links", kotlinx.serialization.json.JsonArray(objects))
+    }
+    return exportJson.encodeToString(JsonObject.serializer(), wrapper)
+}
+
+fun mergeImportResults(batches: List<Pair<Int, ImportResult>>): ImportResult {
+    var success = 0
+    var skipped = 0
+    var failed = 0
+    val successItems = mutableListOf<ImportResultItem>()
+    val skippedItems = mutableListOf<ImportResultItem>()
+    val failedItems = mutableListOf<ImportResultItem>()
+
+    for ((offset, batch) in batches) {
+        success += batch.success
+        skipped += batch.skipped
+        failed += batch.failed
+        successItems += batch.successItems.map { it.copy(index = it.index + offset) }
+        skippedItems += batch.skippedItems.map { it.copy(index = it.index + offset) }
+        failedItems += batch.failedItems.map { it.copy(index = it.index + offset) }
+    }
+
+    return ImportResult(
+        success = success,
+        skipped = skipped,
+        failed = failed,
+        successItems = successItems,
+        skippedItems = skippedItems,
+        failedItems = failedItems,
+    )
+}

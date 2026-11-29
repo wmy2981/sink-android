@@ -97,6 +97,35 @@ interface SinkApi {
         @Query("endAt") endAt: Long? = null,
     ): RealtimeLocationsResponse
 
+    @POST("api/link/check")
+    suspend fun checkLinks(@Body payload: LinkCheckRequest): LinkCheckResponse
+
+    @GET("api/link/export")
+    suspend fun exportLinks(
+        @Query("cursor") cursor: String? = null,
+        @Query("status") status: String = "all",
+    ): ExportLinksResponse
+
+    @POST("api/link/import")
+    suspend fun importLinks(@Body payload: ImportLinksPayload): ImportResult
+
+    @Headers("Accept: text/csv")
+    @GET("api/stats/export")
+    suspend fun exportAccessStats(
+        @Query("startAt") startAt: Long? = null,
+        @Query("endAt") endAt: Long? = null,
+        @Query("slug") slug: String? = null,
+    ): ResponseBody
+
+    @POST("api/backup")
+    suspend fun backup(): BackupResponse
+
+    @GET("api/link/migration/status")
+    suspend fun migrationStatus(): LinkMigrationStatus
+
+    @POST("api/link/migration/run")
+    suspend fun runMigration(@Body payload: LinkMigrationRunRequest): LinkMigrationRunResult
+
     @GET("api/link/query")
     suspend fun queryLink(@Query("slug") slug: String): Link
 

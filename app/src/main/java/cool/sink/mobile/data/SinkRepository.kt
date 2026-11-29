@@ -173,6 +173,48 @@ class SinkRepository(
         api().realtimeLocations(limit = limit, slug = slug, startAt = startAt, endAt = endAt).data.orEmpty()
     }
 
+    suspend fun checkLinks(
+        cursor: String? = null,
+        limit: Int = 6,
+        timeout: Int = 6,
+    ): LinkCheckResponse = wrap {
+        api().checkLinks(LinkCheckRequest(cursor = cursor, limit = limit, timeout = timeout))
+    }
+
+    suspend fun exportLinks(
+        cursor: String? = null,
+        status: String = "all",
+    ): ExportLinksResponse = wrap {
+        api().exportLinks(cursor = cursor, status = status)
+    }
+
+    suspend fun importLinks(payload: ImportLinksPayload): ImportResult = wrap {
+        api().importLinks(payload)
+    }
+
+    suspend fun exportAccessStats(
+        startAt: Long? = null,
+        endAt: Long? = null,
+        slug: String? = null,
+    ): String = wrap {
+        api().exportAccessStats(startAt = startAt, endAt = endAt, slug = slug).use { it.string() }
+    }
+
+    suspend fun backup(): BackupResponse = wrap {
+        api().backup()
+    }
+
+    suspend fun migrationStatus(): LinkMigrationStatus = wrap {
+        api().migrationStatus()
+    }
+
+    suspend fun runMigration(
+        cursor: String? = null,
+        force: Boolean = false,
+    ): LinkMigrationRunResult = wrap {
+        api().runMigration(LinkMigrationRunRequest(cursor = cursor, force = force))
+    }
+
     suspend fun link(slug: String): Link = wrap { api().queryLink(slug) }
 
     suspend fun createLink(payload: CreateLinkPayload): Link = wrap { api().createLink(payload).link }
