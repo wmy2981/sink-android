@@ -28,14 +28,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowDropDown
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.LocalFireDepartment
-import androidx.compose.material.icons.outlined.OpenInFull
-import androidx.compose.material.icons.outlined.People
-import androidx.compose.material.icons.outlined.TouchApp
+import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.OpenInFull
+import androidx.compose.material.icons.rounded.People
+import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -130,8 +130,8 @@ fun DateRangeSelector(
             selected = true,
             onClick = { menuExpanded = true },
             label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            leadingIcon = { Icon(Icons.Outlined.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp)) },
-            trailingIcon = { Icon(Icons.Outlined.ArrowDropDown, contentDescription = null) },
+            leadingIcon = { Icon(Icons.Rounded.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            trailingIcon = { Icon(Icons.Rounded.ArrowDropDown, contentDescription = null) },
         )
         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
             DateRangePreset.entries.forEach { item ->
@@ -143,7 +143,7 @@ fun DateRangeSelector(
                     },
                     leadingIcon = {
                         if (preset == item) {
-                            Icon(Icons.Outlined.Check, contentDescription = null)
+                            Icon(Icons.Rounded.Check, contentDescription = null)
                         } else {
                             Spacer(Modifier.width(24.dp))
                         }
@@ -159,7 +159,7 @@ fun DateRangeSelector(
                 },
                 leadingIcon = {
                     if (preset == null) {
-                        Icon(Icons.Outlined.Check, contentDescription = null)
+                        Icon(Icons.Rounded.Check, contentDescription = null)
                     } else {
                         Spacer(Modifier.width(24.dp))
                     }
@@ -198,7 +198,7 @@ fun DateRangeSelector(
                     ) {
                         IconButton(onClick = { showCustomPicker = false }) {
                             Icon(
-                                imageVector = Icons.Outlined.Close,
+                                imageVector = Icons.Rounded.Close,
                                 contentDescription = stringResource(R.string.action_close),
                             )
                         }
@@ -291,21 +291,21 @@ fun CountersRow(
         CounterStatCard(
             title = stringResource(R.string.stat_visits),
             value = counters.visits,
-            icon = Icons.Outlined.TouchApp,
+            icon = Icons.Rounded.TouchApp,
             loading = loading,
             modifier = Modifier.weight(1f),
         )
         CounterStatCard(
             title = stringResource(R.string.stat_visitors),
             value = counters.visitors,
-            icon = Icons.Outlined.People,
+            icon = Icons.Rounded.People,
             loading = loading,
             modifier = Modifier.weight(1f),
         )
         CounterStatCard(
             title = stringResource(R.string.stat_referers),
             value = counters.referers,
-            icon = Icons.Outlined.LocalFireDepartment,
+            icon = Icons.Rounded.LocalFireDepartment,
             loading = loading,
             modifier = Modifier.weight(1f),
         )
@@ -912,7 +912,7 @@ fun MetricGroupCard(
                             onClick = { showFullSheet = true },
                             modifier = Modifier.align(Alignment.CenterHorizontally),
                         ) {
-                            Icon(Icons.Outlined.OpenInFull, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Rounded.OpenInFull, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(stringResource(R.string.analytics_view_all, withPercent.size))
                         }

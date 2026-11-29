@@ -19,10 +19,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.FilterAlt
-import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.FilterAlt
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -80,7 +80,7 @@ fun SlugFilterRow(
                 selected = selectedSlugs.isNotEmpty(),
                 onClick = { showSheet = true },
                 leadingIcon = {
-                    Icon(Icons.Outlined.FilterAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.FilterAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                 },
                 label = {
                     Text(
@@ -99,7 +99,7 @@ fun SlugFilterRow(
                     label = { Text(slug, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     trailingIcon = {
                         Icon(
-                            imageVector = Icons.Outlined.Close,
+                            imageVector = Icons.Rounded.Close,
                             contentDescription = stringResource(R.string.action_remove),
                             modifier = Modifier.size(16.dp),
                         )
@@ -193,11 +193,11 @@ private fun SlugPickerSheet(
                 onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth(),
                 placeholder = { Text(stringResource(R.string.slug_filter_search_placeholder)) },
-                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                 trailingIcon = {
                     if (query.isNotEmpty()) {
                         IconButton(onClick = { query = "" }) {
-                            Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.cd_clear_search))
+                            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.cd_clear_search))
                         }
                     }
                 },
@@ -212,7 +212,7 @@ private fun SlugPickerSheet(
                     onClick = { selected = (selected + trimmed).distinct() },
                     modifier = Modifier.align(Alignment.Start),
                 ) {
-                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.slug_filter_add_exact, trimmed))
                 }
@@ -231,7 +231,7 @@ private fun SlugPickerSheet(
                             onClick = { selected = selected - slug },
                             label = { Text(slug) },
                             trailingIcon = {
-                                Icon(Icons.Outlined.Close, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(16.dp))
                             },
                         )
                     }

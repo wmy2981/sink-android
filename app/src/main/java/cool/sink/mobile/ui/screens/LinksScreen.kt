@@ -24,31 +24,31 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Analytics
-import androidx.compose.material.icons.outlined.ArrowDropDown
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.automirrored.outlined.Label
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.automirrored.outlined.Sort
-import androidx.compose.material.icons.outlined.FilterList
-import androidx.compose.material.icons.outlined.HourglassEmpty
-import androidx.compose.material.icons.outlined.LinkOff
-import androidx.compose.material.icons.outlined.LocalFireDepartment
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.People
-import androidx.compose.material.icons.outlined.QrCode2
-import androidx.compose.material.icons.outlined.TouchApp
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Analytics
+import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.automirrored.rounded.Label
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.rounded.FilterList
+import androidx.compose.material.icons.rounded.HourglassEmpty
+import androidx.compose.material.icons.rounded.LinkOff
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.People
+import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -182,7 +182,7 @@ fun LinksScreen(
                 },
                 actions = {
                     IconButton(onClick = onSettings) {
-                        Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.cd_settings))
+                        Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.cd_settings))
                     }
                 },
                 scrollBehavior = scrollBehavior,
@@ -191,7 +191,7 @@ fun LinksScreen(
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = onCreate,
-                icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+                icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
                 text = { Text(stringResource(R.string.action_new)) },
             )
         },
@@ -209,11 +209,11 @@ fun LinksScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 4.dp),
                 placeholder = { Text(stringResource(R.string.search_placeholder)) },
-                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                 trailingIcon = {
                     if (state.query.isNotEmpty()) {
                         IconButton(onClick = { viewModel.onQueryChange("") }) {
-                            Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.cd_clear_search))
+                            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.cd_clear_search))
                         }
                     }
                 },
@@ -238,14 +238,14 @@ fun LinksScreen(
                 ) {
                     ChipDropdown(
                         label = stringResource(state.sort.labelRes),
-                        icon = Icons.AutoMirrored.Outlined.Sort,
+                        icon = Icons.AutoMirrored.Rounded.Sort,
                         options = SortOption.entries.map { it to stringResource(it.labelRes) },
                         selectedOption = state.sort,
                         onSelect = viewModel::onSortChange,
                     )
                     ChipDropdown(
                         label = stringResource(state.status.labelRes),
-                        icon = Icons.Outlined.FilterList,
+                        icon = Icons.Rounded.FilterList,
                         options = StatusFilter.entries.map { it to stringResource(it.labelRes) },
                         selectedOption = state.status,
                         onSelect = viewModel::onStatusChange,
@@ -265,13 +265,13 @@ fun LinksScreen(
                             },
                             leadingIcon = {
                                 Icon(
-                                    Icons.AutoMirrored.Outlined.Label,
+                                    Icons.AutoMirrored.Rounded.Label,
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp),
                                 )
                             },
                             trailingIcon = {
-                                Icon(Icons.Outlined.ArrowDropDown, contentDescription = null)
+                                Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
                             },
                         )
                     }
@@ -292,7 +292,7 @@ fun LinksScreen(
                                 label = { Text(tag, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                 trailingIcon = {
                                     Icon(
-                                        Icons.Outlined.Close,
+                                        Icons.Rounded.Close,
                                         contentDescription = stringResource(R.string.action_remove),
                                         modifier = Modifier.size(16.dp),
                                     )
@@ -319,7 +319,7 @@ fun LinksScreen(
                     }
 
                     state.error != null && state.links.isEmpty() && state.searchResults == null -> EmptyState(
-                        icon = Icons.Outlined.CloudOff,
+                        icon = Icons.Rounded.CloudOff,
                         title = stringResource(R.string.state_load_failed),
                         subtitle = state.error?.asString().orEmpty(),
                         actionLabel = stringResource(R.string.action_retry),
@@ -330,7 +330,7 @@ fun LinksScreen(
                         val results = state.searchResults.orEmpty()
                         if (results.isEmpty() && !state.searching) {
                             EmptyState(
-                                icon = Icons.Outlined.Search,
+                                icon = Icons.Rounded.Search,
                                 title = stringResource(R.string.state_no_results),
                                 subtitle = stringResource(R.string.state_no_results_hint),
                             )
@@ -368,7 +368,7 @@ fun LinksScreen(
                     }
 
                     state.links.isEmpty() && !state.listComplete -> EmptyState(
-                        icon = Icons.Outlined.Search,
+                        icon = Icons.Rounded.Search,
                         title = stringResource(R.string.state_no_results),
                         subtitle = stringResource(R.string.state_no_results_hint),
                         actionLabel = stringResource(R.string.action_load_more),
@@ -376,7 +376,7 @@ fun LinksScreen(
                     )
 
                     state.links.isEmpty() -> EmptyState(
-                        icon = Icons.Outlined.LinkOff,
+                        icon = Icons.Rounded.LinkOff,
                         title = stringResource(R.string.state_no_links),
                         subtitle = stringResource(R.string.state_no_links_hint),
                         actionLabel = stringResource(R.string.action_new_link),
@@ -548,7 +548,7 @@ private fun ChipDropdown(
             onClick = { expanded = true },
             label = { Text(label) },
             leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
-            trailingIcon = { Icon(Icons.Outlined.ArrowDropDown, contentDescription = null) },
+            trailingIcon = { Icon(Icons.Rounded.ArrowDropDown, contentDescription = null) },
         )
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             options.forEach { (value, text) ->
@@ -560,7 +560,7 @@ private fun ChipDropdown(
                     },
                     leadingIcon = {
                         if (value == selectedOption) {
-                            Icon(Icons.Outlined.Check, contentDescription = null)
+                            Icon(Icons.Rounded.Check, contentDescription = null)
                         } else {
                             Spacer(Modifier.width(24.dp))
                         }
@@ -648,7 +648,7 @@ private fun LinkCard(
                         if (link.unsafe == true) {
                             Spacer(Modifier.width(4.dp))
                             Icon(
-                                imageVector = Icons.Outlined.WarningAmber,
+                                imageVector = Icons.Rounded.WarningAmber,
                                 contentDescription = stringResource(R.string.link_unsafe),
                                 tint = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.size(15.dp),
@@ -682,26 +682,26 @@ private fun LinkCard(
                 }
                 IconButton(onClick = onCopy) {
                     Icon(
-                        imageVector = Icons.Outlined.ContentCopy,
+                        imageVector = Icons.Rounded.ContentCopy,
                         contentDescription = stringResource(R.string.menu_copy_link),
                         modifier = Modifier.size(20.dp),
                     )
                 }
                 IconButton(onClick = onOpenTarget) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
                         contentDescription = stringResource(R.string.cd_open_target),
                         modifier = Modifier.size(20.dp),
                     )
                 }
                 Box {
                     IconButton(onClick = { menuExpanded = true }) {
-                        Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.cd_more_actions))
+                        Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.cd_more_actions))
                     }
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.action_share)) },
-                            leadingIcon = { Icon(Icons.Outlined.Share, contentDescription = null) },
+                            leadingIcon = { Icon(Icons.Rounded.Share, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
                                 onShare()
@@ -709,7 +709,7 @@ private fun LinkCard(
                         )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.action_analytics)) },
-                            leadingIcon = { Icon(Icons.Outlined.Analytics, contentDescription = null) },
+                            leadingIcon = { Icon(Icons.Rounded.Analytics, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
                                 onAnalytics()
@@ -717,7 +717,7 @@ private fun LinkCard(
                         )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.action_edit)) },
-                            leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
+                            leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
                                 onEdit()
@@ -727,7 +727,7 @@ private fun LinkCard(
                             text = { Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) },
                             leadingIcon = {
                                 Icon(
-                                    Icons.Outlined.Delete,
+                                    Icons.Rounded.Delete,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.error,
                                 )
@@ -749,7 +749,7 @@ private fun LinkCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.CalendarMonth,
+                    imageVector = Icons.Rounded.CalendarMonth,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(15.dp),
@@ -768,7 +768,7 @@ private fun LinkCard(
                         color = MaterialTheme.colorScheme.outlineVariant,
                     )
                     Icon(
-                        imageVector = Icons.Outlined.HourglassEmpty,
+                        imageVector = Icons.Rounded.HourglassEmpty,
                         contentDescription = null,
                         tint = if (link.isExpired) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(15.dp),
@@ -806,19 +806,19 @@ private fun LinkCard(
                 ) {
                     if (counters != null) {
                         StatBadge(
-                            icon = Icons.Outlined.TouchApp,
+                            icon = Icons.Rounded.TouchApp,
                             value = counters.visits,
                             label = stringResource(R.string.stat_visits),
                         )
                         Spacer(Modifier.width(6.dp))
                         StatBadge(
-                            icon = Icons.Outlined.People,
+                            icon = Icons.Rounded.People,
                             value = counters.visitors,
                             label = stringResource(R.string.stat_visitors),
                         )
                         Spacer(Modifier.width(6.dp))
                         StatBadge(
-                            icon = Icons.Outlined.LocalFireDepartment,
+                            icon = Icons.Rounded.LocalFireDepartment,
                             value = counters.referers,
                             label = stringResource(R.string.stat_referers),
                         )
@@ -911,14 +911,14 @@ private fun SearchResultRow(
             }
             IconButton(onClick = onCopy) {
                 Icon(
-                    imageVector = Icons.Outlined.ContentCopy,
+                    imageVector = Icons.Rounded.ContentCopy,
                     contentDescription = stringResource(R.string.menu_copy_link),
                     modifier = Modifier.size(20.dp),
                 )
             }
             IconButton(onClick = onAnalytics) {
                 Icon(
-                    imageVector = Icons.Outlined.Analytics,
+                    imageVector = Icons.Rounded.Analytics,
                     contentDescription = stringResource(R.string.action_analytics),
                     modifier = Modifier.size(20.dp),
                 )
@@ -981,11 +981,11 @@ private fun TagPickerSheet(
                 onValueChange = { search = it },
                 modifier = Modifier.fillMaxWidth(),
                 placeholder = { Text(stringResource(R.string.filter_tags_search_placeholder)) },
-                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                 trailingIcon = {
                     if (search.isNotEmpty()) {
                         IconButton(onClick = { search = "" }) {
-                            Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.cd_clear_search))
+                            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.cd_clear_search))
                         }
                     }
                 },
@@ -1184,18 +1184,18 @@ private fun LinkDetailSheet(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         StatBadge(
-                            icon = Icons.Outlined.TouchApp,
+                            icon = Icons.Rounded.TouchApp,
                             value = counters.visits,
                             label = stringResource(R.string.stat_visits),
                         )
                         StatBadge(
-                            icon = Icons.Outlined.People,
+                            icon = Icons.Rounded.People,
                             value = counters.visitors,
                             label = stringResource(R.string.stat_visitors),
                         )
                         Spacer(Modifier.weight(1f))
                         Icon(
-                            imageVector = Icons.Outlined.Analytics,
+                            imageVector = Icons.Rounded.Analytics,
                             contentDescription = stringResource(R.string.action_analytics),
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp),
@@ -1211,7 +1211,7 @@ private fun LinkDetailSheet(
                     modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                 ) {
-                    Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.action_copy))
                 }
@@ -1220,7 +1220,7 @@ private fun LinkDetailSheet(
                     modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                 ) {
-                    Icon(Icons.Outlined.QrCode2, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.QrCode2, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.qr_code_title))
                 }
@@ -1229,26 +1229,26 @@ private fun LinkDetailSheet(
                     modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                 ) {
-                    Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.action_share))
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onOpen, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.action_open))
                 }
                 OutlinedButton(onClick = onAnalytics, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Outlined.Analytics, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.Analytics, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.action_analytics))
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.action_edit))
                 }

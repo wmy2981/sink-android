@@ -19,16 +19,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.CloudUpload
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.FileOpen
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Storage
-import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material.icons.outlined.TableChart
-import androidx.compose.material.icons.outlined.UploadFile
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CloudUpload
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.FileOpen
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.TableChart
+import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -179,7 +179,7 @@ fun MigrateScreen(
                 title = { Text(stringResource(R.string.migrate_title)) },
                 actions = {
                     IconButton(onClick = onSettings) {
-                        Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.cd_settings))
+                        Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.cd_settings))
                     }
                 },
                 scrollBehavior = scrollBehavior,
@@ -197,7 +197,7 @@ fun MigrateScreen(
         ) {
             item(key = "export-links") {
                 MigrateSectionCard(
-                    icon = Icons.Outlined.Download,
+                    icon = Icons.Rounded.Download,
                     title = stringResource(R.string.migrate_export_title),
                     description = stringResource(R.string.migrate_export_desc),
                 ) {
@@ -245,7 +245,7 @@ fun MigrateScreen(
 
             item(key = "import-links") {
                 MigrateSectionCard(
-                    icon = Icons.Outlined.UploadFile,
+                    icon = Icons.Rounded.UploadFile,
                     title = stringResource(R.string.migrate_import_title),
                     description = stringResource(R.string.migrate_import_desc),
                 ) {
@@ -255,7 +255,7 @@ fun MigrateScreen(
                             enabled = !state.importing,
                             modifier = Modifier.weight(1f),
                         ) {
-                            Icon(Icons.Outlined.FileOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Rounded.FileOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(stringResource(R.string.migrate_import_pick_file))
                         }
@@ -350,7 +350,7 @@ fun MigrateScreen(
 
             item(key = "access-export") {
                 MigrateSectionCard(
-                    icon = Icons.Outlined.TableChart,
+                    icon = Icons.Rounded.TableChart,
                     title = stringResource(R.string.migrate_access_title),
                     description = stringResource(R.string.migrate_access_desc),
                 ) {
@@ -375,7 +375,7 @@ fun MigrateScreen(
                             CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                             Spacer(Modifier.width(8.dp))
                         } else {
-                            Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                         }
                         Text(stringResource(R.string.migrate_access_button))
@@ -393,7 +393,7 @@ fun MigrateScreen(
 
             item(key = "r2-backup") {
                 MigrateSectionCard(
-                    icon = Icons.Outlined.CloudUpload,
+                    icon = Icons.Rounded.CloudUpload,
                     title = stringResource(R.string.migrate_backup_title),
                     description = stringResource(R.string.migrate_backup_desc),
                 ) {
@@ -412,7 +412,7 @@ fun MigrateScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Text(text = msg.asString(), style = MaterialTheme.typography.bodySmall)
                                 }
                             }
@@ -427,7 +427,7 @@ fun MigrateScreen(
                             CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                             Spacer(Modifier.width(8.dp))
                         } else {
-                            Icon(Icons.Outlined.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Rounded.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                         }
                         Text(
@@ -441,7 +441,7 @@ fun MigrateScreen(
 
             item(key = "d1-migration") {
                 MigrateSectionCard(
-                    icon = Icons.Outlined.Storage,
+                    icon = Icons.Rounded.Storage,
                     title = stringResource(R.string.migrate_d1_title),
                     description = stringResource(R.string.migrate_d1_desc),
                     trailingAction = {
@@ -449,7 +449,7 @@ fun MigrateScreen(
                             onClick = viewModel::refreshMigrationStatus,
                             enabled = !state.migrationLoading && !state.migrationRunning,
                         ) {
-                            Icon(Icons.Outlined.Refresh, contentDescription = stringResource(R.string.action_retry))
+                            Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.action_retry))
                         }
                     },
                 ) {
@@ -475,7 +475,7 @@ fun MigrateScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Icon(
-                                imageVector = if (state.migrationCompleted) Icons.Outlined.CheckCircle else Icons.Outlined.Sync,
+                                imageVector = if (state.migrationCompleted) Icons.Rounded.CheckCircle else Icons.Rounded.Sync,
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp),
                             )
@@ -608,7 +608,7 @@ private fun ExportButton(
             Spacer(Modifier.width(8.dp))
             Text(if (exportedCount > 0) "$exportedCount…" else label)
         } else {
-            Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }

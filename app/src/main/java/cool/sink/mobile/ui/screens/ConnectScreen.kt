@@ -15,10 +15,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Key
-import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -97,7 +97,7 @@ fun ConnectScreen(
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.connect_field_url)) },
                 placeholder = { Text("https://sink.example.com") },
-                leadingIcon = { Icon(Icons.Outlined.Link, contentDescription = null) },
+                leadingIcon = { Icon(Icons.Rounded.Link, contentDescription = null) },
                 singleLine = true,
                 shape = MaterialTheme.shapes.large,
                 colors = sinkTextFieldColors(),
@@ -113,14 +113,14 @@ fun ConnectScreen(
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.connect_field_token)) },
                 placeholder = { Text("NUXT_SITE_TOKEN") },
-                leadingIcon = { Icon(Icons.Outlined.Key, contentDescription = null) },
+                leadingIcon = { Icon(Icons.Rounded.Key, contentDescription = null) },
                 trailingIcon = {
                     IconButton(onClick = { tokenVisible = !tokenVisible }) {
                         Icon(
                             imageVector = if (tokenVisible) {
-                                Icons.Outlined.VisibilityOff
+                                Icons.Rounded.VisibilityOff
                             } else {
-                                Icons.Outlined.Visibility
+                                Icons.Rounded.Visibility
                             },
                             contentDescription = if (tokenVisible) stringResource(R.string.cd_hide_token) else stringResource(R.string.cd_show_token),
                         )

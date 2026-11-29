@@ -25,22 +25,22 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.Bolt
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.CleaningServices
-import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.outlined.Dashboard
-import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.outlined.OpenInBrowser
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Dashboard
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.OpenInBrowser
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -131,7 +131,7 @@ fun SettingsScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
-                            Icons.AutoMirrored.Outlined.ArrowBack,
+                            Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = stringResource(R.string.action_back),
                         )
                     }
@@ -177,7 +177,7 @@ fun SettingsScreen(
                     HorizontalDivider(Modifier.padding(vertical = 2.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            Icons.Outlined.VerifiedUser,
+                            Icons.Rounded.VerifiedUser,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(20.dp),
@@ -190,7 +190,7 @@ fun SettingsScreen(
                     }
                     if (settings.baseUrl.isNotBlank()) {
                         LinkRow(
-                            icon = Icons.Outlined.Dashboard,
+                            icon = Icons.Rounded.Dashboard,
                             label = stringResource(R.string.settings_open_web_dashboard),
                             onClick = { openUrl(settings.baseUrl.trimEnd('/') + "/dashboard") },
                         )
@@ -217,7 +217,7 @@ fun SettingsScreen(
                 }
             }
 
-            SettingsCard(icon = Icons.Outlined.Palette, title = stringResource(R.string.section_appearance)) {
+            SettingsCard(icon = Icons.Rounded.Palette, title = stringResource(R.string.section_appearance)) {
                 Text(
                     text = stringResource(R.string.label_theme_mode),
                     style = MaterialTheme.typography.labelLarge,
@@ -240,7 +240,7 @@ fun SettingsScreen(
                     }
                 }
                 SwitchRow(
-                    icon = Icons.Outlined.DarkMode,
+                    icon = Icons.Rounded.DarkMode,
                     title = stringResource(R.string.label_dynamic_color),
                     subtitle = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         stringResource(R.string.dynamic_color_hint)
@@ -284,9 +284,9 @@ fun SettingsScreen(
                 }
             }
 
-            SettingsCard(icon = Icons.Outlined.Tune, title = stringResource(R.string.section_preferences)) {
+            SettingsCard(icon = Icons.Rounded.Tune, title = stringResource(R.string.section_preferences)) {
                 SwitchRow(
-                    icon = Icons.Outlined.OpenInBrowser,
+                    icon = Icons.Rounded.OpenInBrowser,
                     title = stringResource(R.string.pref_in_app_browser),
                     subtitle = stringResource(R.string.pref_in_app_browser_hint),
                     checked = settings.openLinksInAppBrowser,
@@ -321,7 +321,7 @@ fun SettingsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            Icons.Outlined.Bolt,
+                            Icons.Rounded.Bolt,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp),
@@ -348,21 +348,21 @@ fun SettingsScreen(
                 }
                 HorizontalDivider()
                 SwitchRow(
-                    icon = Icons.Outlined.Image,
+                    icon = Icons.Rounded.Image,
                     title = stringResource(R.string.pref_show_favicons),
                     subtitle = stringResource(R.string.pref_show_favicons_hint),
                     checked = settings.showFavicons,
                     onCheckedChange = viewModel::setShowFavicons,
                 )
                 LinkRow(
-                    icon = Icons.Outlined.CleaningServices,
+                    icon = Icons.Rounded.CleaningServices,
                     label = stringResource(R.string.pref_clear_favicon_cache),
                     trailingIcon = null,
                     onClick = viewModel::clearFavicons,
                 )
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     LinkRow(
-                        icon = Icons.Outlined.Language,
+                        icon = Icons.Rounded.Language,
                         label = stringResource(R.string.pref_app_language),
                         onClick = {
                             runCatching {
@@ -378,7 +378,7 @@ fun SettingsScreen(
                 }
             }
 
-            SettingsCard(icon = Icons.Outlined.Info, title = stringResource(R.string.section_about)) {
+            SettingsCard(icon = Icons.Rounded.Info, title = stringResource(R.string.section_about)) {
                 InfoLine(
                     stringResource(R.string.label_version),
                     "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
@@ -389,17 +389,17 @@ fun SettingsScreen(
                 )
                 HorizontalDivider()
                 LinkRow(
-                    icon = Icons.Outlined.Code,
+                    icon = Icons.Rounded.Code,
                     label = stringResource(R.string.link_android_project),
                     onClick = { openUrl("https://github.com/wmy2981/sink-android") },
                 )
                 LinkRow(
-                    icon = Icons.Outlined.Link,
+                    icon = Icons.Rounded.Link,
                     label = stringResource(R.string.link_sink_project),
                     onClick = { openUrl("https://github.com/ccbikai/Sink") },
                 )
                 LinkRow(
-                    icon = Icons.AutoMirrored.Outlined.OpenInNew,
+                    icon = Icons.AutoMirrored.Rounded.OpenInNew,
                     label = stringResource(R.string.link_sink_docs),
                     onClick = { openUrl("https://sink.cool") },
                 )
@@ -532,7 +532,7 @@ private fun PaletteSwatch(
         ) {
             if (selected) {
                 Icon(
-                    imageVector = Icons.Outlined.Check,
+                    imageVector = Icons.Rounded.Check,
                     contentDescription = null,
                     tint = if (darkTheme) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.size(20.dp),
@@ -560,7 +560,7 @@ private fun InfoLine(label: String, value: String) {
 private fun LinkRow(
     icon: ImageVector,
     label: String,
-    trailingIcon: ImageVector? = Icons.AutoMirrored.Outlined.OpenInNew,
+    trailingIcon: ImageVector? = Icons.AutoMirrored.Rounded.OpenInNew,
     onClick: () -> Unit,
 ) {
     Row(

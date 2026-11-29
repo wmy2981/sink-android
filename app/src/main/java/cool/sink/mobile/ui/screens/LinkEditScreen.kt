@@ -25,18 +25,18 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.AddPhotoAlternate
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.outlined.Shuffle
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AddPhotoAlternate
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
@@ -202,7 +202,7 @@ fun LinkEditScreen(
                 title = { Text(if (state.isEdit) stringResource(R.string.edit_title) else stringResource(R.string.create_title)) },
                 navigationIcon = {
                     IconButton(onClick = ::requestBack) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.action_back))
                     }
                 },
                 actions = {
@@ -225,14 +225,14 @@ fun LinkEditScreen(
     ) { innerPadding ->
         when {
             state.loading -> EmptyState(
-                icon = Icons.Outlined.Link,
+                icon = Icons.Rounded.Link,
                 title = stringResource(R.string.edit_loading_title),
                 subtitle = stringResource(R.string.edit_loading_subtitle),
                 modifier = Modifier.padding(innerPadding),
             )
 
             state.loadFailed -> EmptyState(
-                icon = Icons.Outlined.ErrorOutline,
+                icon = Icons.Rounded.ErrorOutline,
                 title = stringResource(R.string.edit_open_failed),
                 subtitle = state.error?.asString().orEmpty(),
                 modifier = Modifier.padding(innerPadding),
@@ -291,7 +291,7 @@ fun LinkEditScreen(
                     },
                     singleLine = true,
                     shape = MaterialTheme.shapes.large,
-                    leadingIcon = { Icon(Icons.Outlined.Link, contentDescription = null) },
+                    leadingIcon = { Icon(Icons.Rounded.Link, contentDescription = null) },
                     trailingIcon = if (state.isEdit) {
                         null
                     } else {
@@ -299,7 +299,7 @@ fun LinkEditScreen(
                             Row {
                                 IconButton(onClick = viewModel::generateRandomSlug) {
                                     Icon(
-                                        Icons.Outlined.Shuffle,
+                                        Icons.Rounded.Shuffle,
                                         contentDescription = stringResource(R.string.action_random_slug),
                                     )
                                 }
@@ -314,7 +314,7 @@ fun LinkEditScreen(
                                         )
                                     } else {
                                         Icon(
-                                            Icons.Outlined.AutoAwesome,
+                                            Icons.Rounded.AutoAwesome,
                                             contentDescription = stringResource(R.string.action_generate_slug),
                                         )
                                     }
@@ -333,7 +333,7 @@ fun LinkEditScreen(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Outlined.CalendarMonth, contentDescription = null)
+                        Icon(Icons.Rounded.CalendarMonth, contentDescription = null)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
@@ -348,10 +348,10 @@ fun LinkEditScreen(
                         }
                         if (state.expiration != null) {
                             IconButton(onClick = { viewModel.onExpirationChange(null) }) {
-                                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.cd_clear_expiration))
+                                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.cd_clear_expiration))
                             }
                         } else {
-                            Icon(Icons.Outlined.ChevronRight, contentDescription = null)
+                            Icon(Icons.Rounded.ChevronRight, contentDescription = null)
                         }
                     }
                 }
@@ -381,7 +381,7 @@ fun LinkEditScreen(
                                     label = { Text(tag) },
                                     trailingIcon = {
                                         Icon(
-                                            Icons.Outlined.Close,
+                                            Icons.Rounded.Close,
                                             contentDescription = null,
                                             modifier = Modifier.size(16.dp),
                                         )
@@ -404,7 +404,7 @@ fun LinkEditScreen(
                             supportingText = { Text(stringResource(R.string.tag_limit_hint)) },
                         )
                         IconButton(onClick = { submitTag() }) {
-                            Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.field_add_tag))
+                            Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.field_add_tag))
                         }
                     }
 
@@ -519,7 +519,7 @@ fun LinkEditScreen(
                                     )
                                 } else {
                                     Icon(
-                                        Icons.Outlined.AutoAwesome,
+                                        Icons.Rounded.AutoAwesome,
                                         contentDescription = stringResource(R.string.action_generate_social),
                                     )
                                 }
@@ -589,7 +589,7 @@ fun LinkEditScreen(
                                 if (state.uploadingImage) {
                                     CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                                 } else {
-                                    Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = null)
+                                    Icon(Icons.Rounded.AddPhotoAlternate, contentDescription = null)
                                 }
                                 Text(
                                     text = stringResource(
@@ -674,7 +674,7 @@ fun LinkEditScreen(
                                         )
                                     }
                                     IconButton(onClick = { viewModel.removeGeoRule(index) }) {
-                                        Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.action_remove))
+                                        Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.action_remove))
                                     }
                                 }
                                 OutlinedTextField(
@@ -702,7 +702,7 @@ fun LinkEditScreen(
                         onClick = viewModel::addGeoRule,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.geo_add_rule))
                     }
@@ -718,7 +718,7 @@ fun LinkEditScreen(
                         verticalAlignment = Alignment.Top,
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.Info,
+                            imageVector = Icons.Rounded.Info,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp),

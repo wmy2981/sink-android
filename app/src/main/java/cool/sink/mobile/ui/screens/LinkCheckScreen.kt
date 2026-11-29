@@ -18,17 +18,17 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.Analytics
-import androidx.compose.material.icons.outlined.CheckCircleOutline
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.DeleteSweep
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.HealthAndSafety
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Analytics
+import androidx.compose.material.icons.rounded.CheckCircleOutline
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.HealthAndSafety
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -113,11 +113,11 @@ fun LinkCheckScreen(
                 actions = {
                     if (state.results.isNotEmpty() && !state.checking) {
                         IconButton(onClick = { showClearDialog = true }) {
-                            Icon(Icons.Outlined.DeleteSweep, contentDescription = stringResource(R.string.check_clear))
+                            Icon(Icons.Rounded.DeleteSweep, contentDescription = stringResource(R.string.check_clear))
                         }
                     }
                     IconButton(onClick = onSettings) {
-                        Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.cd_settings))
+                        Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.cd_settings))
                     }
                 },
                 scrollBehavior = scrollBehavior,
@@ -246,7 +246,7 @@ fun LinkCheckScreen(
                                     enabled = !state.stopRequested,
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
-                                    Icon(Icons.Outlined.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Rounded.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(8.dp))
                                     Text(
                                         stringResource(
@@ -260,7 +260,7 @@ fun LinkCheckScreen(
                                     enabled = state.canStart,
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
-                                    Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(8.dp))
                                     Text(stringResource(R.string.check_start))
                                 }
@@ -303,7 +303,7 @@ fun LinkCheckScreen(
                 if (filtered.isEmpty()) {
                     item(key = "filtered-empty") {
                         EmptyState(
-                            icon = Icons.Outlined.CheckCircleOutline,
+                            icon = Icons.Rounded.CheckCircleOutline,
                             title = stringResource(R.string.check_no_abnormal),
                             subtitle = stringResource(R.string.check_no_abnormal_hint),
                         )
@@ -326,7 +326,7 @@ fun LinkCheckScreen(
             } else if (!state.checking) {
                 item(key = "idle-empty") {
                     EmptyState(
-                        icon = Icons.Outlined.HealthAndSafety,
+                        icon = Icons.Rounded.HealthAndSafety,
                         title = stringResource(R.string.check_idle_title),
                         subtitle = stringResource(R.string.check_idle_hint),
                     )
@@ -411,12 +411,12 @@ private fun LinkCheckResultCard(
                 )
                 Box {
                     IconButton(onClick = { menuExpanded = true }) {
-                        Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.cd_more_actions))
+                        Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.cd_more_actions))
                     }
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.action_open)) },
-                            leadingIcon = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null) },
+                            leadingIcon = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
                                 onOpenUrl()
@@ -424,7 +424,7 @@ private fun LinkCheckResultCard(
                         )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.action_analytics)) },
-                            leadingIcon = { Icon(Icons.Outlined.Analytics, contentDescription = null) },
+                            leadingIcon = { Icon(Icons.Rounded.Analytics, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
                                 onAnalytics()
@@ -432,7 +432,7 @@ private fun LinkCheckResultCard(
                         )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.action_edit)) },
-                            leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
+                            leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
                                 onEdit()
@@ -441,7 +441,7 @@ private fun LinkCheckResultCard(
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) },
                             leadingIcon = {
-                                Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                                Icon(Icons.Rounded.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                             },
                             onClick = {
                                 menuExpanded = false

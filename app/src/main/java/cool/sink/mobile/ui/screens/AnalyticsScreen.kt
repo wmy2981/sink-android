@@ -13,15 +13,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.QrCode2
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -125,14 +125,14 @@ fun AnalyticsScreen(
                     navigationIcon = {
                         if (onBack != null) {
                             IconButton(onClick = onBack) {
-                                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.action_back))
                             }
                         }
                     },
                     actions = {
                         state.link?.let { link ->
                             IconButton(onClick = { onEditLink(link.slug) }) {
-                                Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.action_edit))
+                                Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.action_edit))
                             }
                         }
                     },
@@ -143,7 +143,7 @@ fun AnalyticsScreen(
                     actions = {
                         if (onSettings != null) {
                             IconButton(onClick = onSettings) {
-                                Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.cd_settings))
+                                Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.cd_settings))
                             }
                         }
                     },
@@ -155,7 +155,7 @@ fun AnalyticsScreen(
     ) { innerPadding ->
         if (state.isLinkDetail && state.linkError != null && state.link == null) {
             EmptyState(
-                icon = Icons.Outlined.CloudOff,
+                icon = Icons.Rounded.CloudOff,
                 title = stringResource(R.string.state_load_failed),
                 subtitle = state.linkError?.asString().orEmpty(),
                 actionLabel = stringResource(R.string.action_retry),
@@ -337,13 +337,13 @@ private fun LinkSummaryHeader(
                 )
             }
             IconButton(onClick = onCopy) {
-                Icon(Icons.Outlined.ContentCopy, contentDescription = stringResource(R.string.action_copy), modifier = Modifier.size(20.dp))
+                Icon(Icons.Rounded.ContentCopy, contentDescription = stringResource(R.string.action_copy), modifier = Modifier.size(20.dp))
             }
             IconButton(onClick = onQrCode) {
-                Icon(Icons.Outlined.QrCode2, contentDescription = stringResource(R.string.qr_code_title), modifier = Modifier.size(20.dp))
+                Icon(Icons.Rounded.QrCode2, contentDescription = stringResource(R.string.qr_code_title), modifier = Modifier.size(20.dp))
             }
             IconButton(onClick = onOpen) {
-                Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = stringResource(R.string.action_open), modifier = Modifier.size(20.dp))
+                Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = stringResource(R.string.action_open), modifier = Modifier.size(20.dp))
             }
         }
     }

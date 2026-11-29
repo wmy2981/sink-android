@@ -23,10 +23,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Bolt
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -95,7 +95,7 @@ fun SinkLogo(size: Dp = 56.dp, modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = Icons.Outlined.Bolt,
+            imageVector = Icons.Rounded.Bolt,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onPrimary,
             modifier = Modifier.size(size * 0.48f),
@@ -300,7 +300,7 @@ fun QrCodeDialog(text: String, onDismiss: () -> Unit) {
                             ) {
                                 if (isSelected) {
                                     Icon(
-                                        imageVector = Icons.Outlined.Check,
+                                        imageVector = Icons.Rounded.Check,
                                         contentDescription = null,
                                         tint = Color.White,
                                         modifier = Modifier.size(16.dp),
@@ -324,7 +324,7 @@ fun QrCodeDialog(text: String, onDismiss: () -> Unit) {
         dismissButton = if (bitmap != null) {
             {
                 OutlinedButton(onClick = { saveLauncher.launch("qr_$slugPart.png") }) {
-                    Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.qr_code_save))
                 }
@@ -360,7 +360,7 @@ fun ErrorBannerCard(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Icon(
-                imageVector = Icons.Outlined.ErrorOutline,
+                imageVector = Icons.Rounded.ErrorOutline,
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
             )

@@ -25,14 +25,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowDropDown
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Pause
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -121,18 +121,18 @@ fun RealtimeScreen(
                     )
                     if (state.paused) {
                         FilledTonalIconButton(onClick = viewModel::togglePaused) {
-                            Icon(Icons.Outlined.PlayArrow, contentDescription = pauseDesc)
+                            Icon(Icons.Rounded.PlayArrow, contentDescription = pauseDesc)
                         }
                     } else {
                         IconButton(onClick = viewModel::togglePaused) {
-                            Icon(Icons.Outlined.Pause, contentDescription = pauseDesc)
+                            Icon(Icons.Rounded.Pause, contentDescription = pauseDesc)
                         }
                     }
                     IconButton(onClick = { viewModel.refresh() }) {
-                        Icon(Icons.Outlined.Refresh, contentDescription = stringResource(R.string.action_retry))
+                        Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.action_retry))
                     }
                     IconButton(onClick = onSettings) {
-                        Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.cd_settings))
+                        Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.cd_settings))
                     }
                 },
                 scrollBehavior = scrollBehavior,
@@ -257,7 +257,7 @@ fun RealtimeScreen(
                                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Outlined.Public,
+                                            imageVector = Icons.Rounded.Public,
                                             contentDescription = null,
                                             modifier = Modifier
                                                 .padding(12.dp)
@@ -309,8 +309,8 @@ private fun RealtimeWindowChip(
             selected = true,
             onClick = { expanded = true },
             label = { Text(stringResource(realtimeWindowLabelRes(selected))) },
-            leadingIcon = { Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(18.dp)) },
-            trailingIcon = { Icon(Icons.Outlined.ArrowDropDown, contentDescription = null) },
+            leadingIcon = { Icon(Icons.Rounded.Schedule, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            trailingIcon = { Icon(Icons.Rounded.ArrowDropDown, contentDescription = null) },
         )
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             RealtimeWindow.entries.forEach { window ->
@@ -322,7 +322,7 @@ private fun RealtimeWindowChip(
                     },
                     leadingIcon = {
                         if (window == selected) {
-                            Icon(Icons.Outlined.Check, contentDescription = null)
+                            Icon(Icons.Rounded.Check, contentDescription = null)
                         } else {
                             Spacer(Modifier.width(24.dp))
                         }

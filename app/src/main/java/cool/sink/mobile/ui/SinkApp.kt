@@ -14,16 +14,11 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.FactCheck
-import androidx.compose.material.icons.automirrored.outlined.FactCheck
-import androidx.compose.material.icons.filled.Analytics
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.Storage
-import androidx.compose.material.icons.outlined.Analytics
-import androidx.compose.material.icons.outlined.Bolt
-import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.automirrored.rounded.FactCheck
+import androidx.compose.material.icons.rounded.Analytics
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -137,7 +132,7 @@ fun SinkApp(container: AppContainer) {
                                 },
                                 icon = {
                                     Icon(
-                                        imageVector = if (linkSelected) Icons.Filled.Link else Icons.Outlined.Link,
+                                        imageVector = Icons.Rounded.Link,
                                         contentDescription = null,
                                     )
                                 },
@@ -163,7 +158,7 @@ fun SinkApp(container: AppContainer) {
                                 },
                                 icon = {
                                     Icon(
-                                        imageVector = if (analyticsSelected) Icons.Filled.Analytics else Icons.Outlined.Analytics,
+                                        imageVector = Icons.Rounded.Analytics,
                                         contentDescription = null,
                                     )
                                 },
@@ -189,7 +184,7 @@ fun SinkApp(container: AppContainer) {
                                 },
                                 icon = {
                                     Icon(
-                                        imageVector = if (realtimeSelected) Icons.Filled.Bolt else Icons.Outlined.Bolt,
+                                        imageVector = Icons.Rounded.Bolt,
                                         contentDescription = null,
                                     )
                                 },
@@ -215,7 +210,7 @@ fun SinkApp(container: AppContainer) {
                                 },
                                 icon = {
                                     Icon(
-                                        imageVector = if (checkSelected) Icons.AutoMirrored.Filled.FactCheck else Icons.AutoMirrored.Outlined.FactCheck,
+                                        imageVector = Icons.AutoMirrored.Rounded.FactCheck,
                                         contentDescription = null,
                                     )
                                 },
@@ -241,7 +236,7 @@ fun SinkApp(container: AppContainer) {
                                 },
                                 icon = {
                                     Icon(
-                                        imageVector = if (migrateSelected) Icons.Filled.Storage else Icons.Outlined.Storage,
+                                        imageVector = Icons.Rounded.Storage,
                                         contentDescription = null,
                                     )
                                 },
