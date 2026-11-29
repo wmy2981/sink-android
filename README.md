@@ -9,15 +9,15 @@ A third-party native Android client for [Sink](https://github.com/ccbikai/Sink),
 ## Features
 
 - **Connect an instance** — enter the instance URL and `NUXT_SITE_TOKEN`; the app validates them with `/api/verify` before saving.
-- **Link list** — site icons and usage counters in the web dashboard style, total link count, cursor pagination, pull to refresh, and infinite scrolling; search by slug, URL, or note; sort by date or slug; filter by status (active, expired, all) and multi-select tags (match all or match any).
+- **Link list** — site icons (with memory + disk caching) and usage counters in the web dashboard style, total link count, configurable cursor pagination (20 / 30 / 50 per page), incremental multi-tag pagination, pull to refresh, and infinite scrolling; search by slug, URL, or note; sort by date or slug; filter by status (active, expired, all) and multi-select tags (match all or match any).
 - **Create, edit, delete** — target URL, custom slug, note, expiration date, up to 10 tags, password protection, query forwarding, cloaking, reverse proxy, unsafe warnings, social preview fields (title, description, image), app-store redirects, geo routing, and an unsaved-changes discard confirmation prompt.
 - **Editing helpers** — random slugs that follow the instance's configured length, AI-suggested slugs, AI-generated social title and description, a UTM builder, and OpenGraph image upload.
-- **Analytics & per-link stats** — global and per-link analytics with date presets, searchable multi-slug filtering, custom date range picker, visit/visitor/referrer counters, trend area/line/bar chart, weekly hour heatmap, and full metric breakdowns (country, region, city, referrer, slug, language, timezone, device, OS, browser).
-- **Realtime traffic** — live-polling traffic view with selectable windows (5m to 24h / today), searchable multi-slug filter, pause/resume toggle, bar trend chart, active locations, and recent visit stream.
+- **Analytics & per-link stats** — global and per-link analytics with date presets, searchable multi-slug filtering, full-screen custom date range picker, visit/visitor/referrer counters, trend area/line/bar chart, weekly hour heatmap, and full metric breakdowns (country, region, city, referrer, slug, language, timezone, device, OS, browser).
+- **Realtime traffic** — live-polling traffic view with configurable refresh interval (5s / 10s / 30s / 60s), selectable windows (5m to 24h / today), searchable multi-slug filter, pause/resume toggle, bar trend chart, active locations, and recent visit stream.
 - **Link health check** — batch target URL availability checker with configurable batch size and timeout, progress bar, dynamic status-code filter tabs, and quick edit/analytics/delete actions.
 - **Data & migration** — export links (all/active/expired) as JSON, import links in batches with validation and failed-item export, export access stats as CSV, trigger manual R2 backup, and run/monitor KV-to-D1 migration.
-- **Quick actions** — copy the short link, open it in a browser, share it with other apps, or show and save a color-customizable QR code PNG.
-- **Appearance** — follow the system theme, or force light or dark; Android 12+ can use the system wallpaper palette.
+- **Quick actions & in-app browser** — copy the short link, open links in an in-app browser (Custom Tabs, with an option for external browser), share with other apps, or show and save a color-customizable QR code PNG.
+- **Appearance & settings** — Material You dynamic color enabled by default on Android 12+, 6 built-in Material 3 tonal palettes, system/light/dark theme switcher, configurable page size, realtime polling interval, favicon toggle & cache cleanup, per-app language shortcut (Android 13+), web dashboard link, and project info.
 - **Localized UI** — English and Simplified Chinese, following the system language.
 - **Private by default** — credentials stay in the app's private DataStore and are never uploaded anywhere else.
 
