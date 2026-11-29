@@ -19,13 +19,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CloudUpload
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.FileOpen
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.TableChart
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.Button
@@ -37,16 +37,16 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
@@ -72,9 +72,9 @@ import cool.sink.mobile.data.SinkRepository
 import cool.sink.mobile.ui.asString
 import cool.sink.mobile.ui.components.ConfirmDialog
 import cool.sink.mobile.ui.components.DateRangeSelector
+import cool.sink.mobile.ui.components.ErrorBannerCard
 import cool.sink.mobile.ui.components.InfoRow
 import cool.sink.mobile.ui.components.SlugFilterRow
-import cool.sink.mobile.ui.components.sinkTextFieldColors
 import cool.sink.mobile.ui.vm.ExportStatus
 import cool.sink.mobile.ui.vm.MigrateViewModel
 import cool.sink.mobile.ui.vm.PendingSaveFile
@@ -94,7 +94,7 @@ fun MigrateScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
 
     var pendingSaveFile by remember { mutableStateOf<PendingSaveFile?>(null) }
     var showForceMigrationDialog by remember { mutableStateOf(false) }
@@ -174,7 +174,7 @@ fun MigrateScreen(
 
     Scaffold(
         topBar = {
-            LargeTopAppBar(
+            TopAppBar(
                 title = { Text(stringResource(R.string.migrate_title)) },
                 actions = {
                     IconButton(onClick = onSettings) {
@@ -397,11 +397,25 @@ fun MigrateScreen(
                     description = stringResource(R.string.migrate_backup_desc),
                 ) {
                     state.backupMessage?.let { msg ->
-                        Text(
-                            text = msg.asString(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (state.backupIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                        )
+                        if (state.backupIsError) {
+                            ErrorBannerCard(message = msg.asString())
+                        } else {
+                            Surface(
+                                shape = MaterialTheme.shapes.medium,
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Text(text = msg.asString(), style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
                     }
                     Button(
                         onClick = viewModel::runBackup,
@@ -438,14 +452,42 @@ fun MigrateScreen(
                         }
                     },
                 ) {
-                    InfoRow(
-                        label = stringResource(R.string.migrate_d1_status_label),
-                        value = when {
-                            state.migrationLoading -> stringResource(R.string.edit_loading_title)
-                            state.migrationCompleted -> stringResource(R.string.migrate_d1_status_done)
-                            else -> stringResource(R.string.migrate_d1_status_pending)
-                        },
-                    )
+                    val statusColor = when {
+                        state.migrationCompleted -> MaterialTheme.colorScheme.primaryContainer
+                        state.migrationRunning -> MaterialTheme.colorScheme.secondaryContainer
+                        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                    }
+                    val statusContentColor = when {
+                        state.migrationCompleted -> MaterialTheme.colorScheme.onPrimaryContainer
+                        state.migrationRunning -> MaterialTheme.colorScheme.onSecondaryContainer
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = statusColor,
+                        contentColor = statusContentColor,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = if (state.migrationCompleted) Icons.Outlined.CheckCircle else Icons.Outlined.Sync,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = stringResource(R.string.migrate_d1_status_label) + ": " + when {
+                                    state.migrationLoading -> stringResource(R.string.edit_loading_title)
+                                    state.migrationCompleted -> stringResource(R.string.migrate_d1_status_done)
+                                    else -> stringResource(R.string.migrate_d1_status_pending)
+                                },
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
+                    }
                     state.migrationMarker?.let { marker ->
                         formatIsoDateTime(marker.completedAt)?.let { completedTime ->
                             InfoRow(stringResource(R.string.migrate_d1_completed_at), completedTime)
@@ -470,10 +512,9 @@ fun MigrateScreen(
                         )
                     }
                     state.migrationError?.let { err ->
-                        Text(
-                            text = err.asString(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
+                        ErrorBannerCard(
+                            message = err.asString(),
+                            onRetry = viewModel::refreshMigrationStatus,
                         )
                     }
                     state.migrationFailedItems.take(5).forEach { failed ->
@@ -531,7 +572,7 @@ private fun MigrateSectionCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         shape = MaterialTheme.shapes.extraLarge,
         modifier = Modifier.fillMaxWidth(),
     ) {

@@ -13,7 +13,12 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.FactCheck
 import androidx.compose.material.icons.automirrored.outlined.FactCheck
+import androidx.compose.material.icons.filled.Analytics
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Link
@@ -31,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -93,8 +99,14 @@ fun SinkApp(container: AppContainer) {
                 bottomBar = {
                     if (showBottomBar) {
                         NavigationBar {
+                            val linkSelected = backStackEntry?.destination?.hierarchy?.any { it.route == Routes.LINKS } == true
+                            val analyticsSelected = backStackEntry?.destination?.hierarchy?.any { it.route == Routes.ANALYTICS } == true
+                            val realtimeSelected = backStackEntry?.destination?.hierarchy?.any { it.route == Routes.REALTIME } == true
+                            val checkSelected = backStackEntry?.destination?.hierarchy?.any { it.route == Routes.CHECK } == true
+                            val migrateSelected = backStackEntry?.destination?.hierarchy?.any { it.route == Routes.MIGRATE } == true
+
                             NavigationBarItem(
-                                selected = backStackEntry?.destination?.hierarchy?.any { it.route == Routes.LINKS } == true,
+                                selected = linkSelected,
                                 onClick = {
                                     navController.navigate(Routes.LINKS) {
                                         popUpTo(navController.graph.findStartDestination().id) {
@@ -104,11 +116,23 @@ fun SinkApp(container: AppContainer) {
                                         restoreState = true
                                     }
                                 },
-                                icon = { Icon(Icons.Outlined.Link, contentDescription = null) },
-                                label = { Text(stringResource(R.string.nav_links)) },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (linkSelected) Icons.Filled.Link else Icons.Outlined.Link,
+                                        contentDescription = null,
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = stringResource(R.string.nav_links),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                },
                             )
                             NavigationBarItem(
-                                selected = backStackEntry?.destination?.hierarchy?.any { it.route == Routes.ANALYTICS } == true,
+                                selected = analyticsSelected,
                                 onClick = {
                                     navController.navigate(Routes.ANALYTICS) {
                                         popUpTo(navController.graph.findStartDestination().id) {
@@ -118,11 +142,23 @@ fun SinkApp(container: AppContainer) {
                                         restoreState = true
                                     }
                                 },
-                                icon = { Icon(Icons.Outlined.Analytics, contentDescription = null) },
-                                label = { Text(stringResource(R.string.nav_analytics)) },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (analyticsSelected) Icons.Filled.Analytics else Icons.Outlined.Analytics,
+                                        contentDescription = null,
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = stringResource(R.string.nav_analytics),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                },
                             )
                             NavigationBarItem(
-                                selected = backStackEntry?.destination?.hierarchy?.any { it.route == Routes.REALTIME } == true,
+                                selected = realtimeSelected,
                                 onClick = {
                                     navController.navigate(Routes.REALTIME) {
                                         popUpTo(navController.graph.findStartDestination().id) {
@@ -132,11 +168,23 @@ fun SinkApp(container: AppContainer) {
                                         restoreState = true
                                     }
                                 },
-                                icon = { Icon(Icons.Outlined.Bolt, contentDescription = null) },
-                                label = { Text(stringResource(R.string.nav_realtime)) },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (realtimeSelected) Icons.Filled.Bolt else Icons.Outlined.Bolt,
+                                        contentDescription = null,
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = stringResource(R.string.nav_realtime),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                },
                             )
                             NavigationBarItem(
-                                selected = backStackEntry?.destination?.hierarchy?.any { it.route == Routes.CHECK } == true,
+                                selected = checkSelected,
                                 onClick = {
                                     navController.navigate(Routes.CHECK) {
                                         popUpTo(navController.graph.findStartDestination().id) {
@@ -146,11 +194,23 @@ fun SinkApp(container: AppContainer) {
                                         restoreState = true
                                     }
                                 },
-                                icon = { Icon(Icons.AutoMirrored.Outlined.FactCheck, contentDescription = null) },
-                                label = { Text(stringResource(R.string.nav_check)) },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (checkSelected) Icons.AutoMirrored.Filled.FactCheck else Icons.AutoMirrored.Outlined.FactCheck,
+                                        contentDescription = null,
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = stringResource(R.string.nav_check),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                },
                             )
                             NavigationBarItem(
-                                selected = backStackEntry?.destination?.hierarchy?.any { it.route == Routes.MIGRATE } == true,
+                                selected = migrateSelected,
                                 onClick = {
                                     navController.navigate(Routes.MIGRATE) {
                                         popUpTo(navController.graph.findStartDestination().id) {
@@ -160,8 +220,20 @@ fun SinkApp(container: AppContainer) {
                                         restoreState = true
                                     }
                                 },
-                                icon = { Icon(Icons.Outlined.Storage, contentDescription = null) },
-                                label = { Text(stringResource(R.string.nav_migrate)) },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (migrateSelected) Icons.Filled.Storage else Icons.Outlined.Storage,
+                                        contentDescription = null,
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = stringResource(R.string.nav_migrate),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                },
                             )
                         }
                     }

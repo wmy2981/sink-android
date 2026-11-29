@@ -49,10 +49,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDateRangePickerState
@@ -219,23 +218,7 @@ fun CountersRow(
     onRetry: () -> Unit,
 ) {
     if (errorText != null) {
-        OutlinedCard(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = errorText,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
-            }
-        }
+        ErrorBannerCard(message = errorText, onRetry = onRetry)
         return
     }
 
@@ -277,7 +260,7 @@ private fun CounterStatCard(
 ) {
     Card(
         modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         shape = MaterialTheme.shapes.large,
     ) {
         Column(
@@ -334,7 +317,7 @@ fun TrendChartCard(
     barMode: Boolean = false,
 ) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         shape = MaterialTheme.shapes.extraLarge,
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -386,17 +369,11 @@ fun TrendChartBody(
         }
 
         errorText != null -> {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(160.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                Text(errorText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                Spacer(Modifier.width(8.dp))
-                TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
-            }
+            ErrorBannerCard(
+                message = errorText,
+                onRetry = onRetry,
+                modifier = Modifier.padding(vertical = 12.dp),
+            )
         }
 
         views.isEmpty() -> {
@@ -654,7 +631,7 @@ fun WeeklyHeatmapCard(
     val emptyColor = MaterialTheme.colorScheme.surfaceContainerHighest
 
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         shape = MaterialTheme.shapes.extraLarge,
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -698,15 +675,11 @@ fun WeeklyHeatmapCard(
                     CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 2.5.dp)
                 }
 
-                errorText != null -> Row(
-                    modifier = Modifier.fillMaxWidth().height(140.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
-                ) {
-                    Text(errorText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                    Spacer(Modifier.width(8.dp))
-                    TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
-                }
+                errorText != null -> ErrorBannerCard(
+                    message = errorText,
+                    onRetry = onRetry,
+                    modifier = Modifier.padding(vertical = 8.dp),
+                )
 
                 data.isEmpty() -> Box(
                     modifier = Modifier.fillMaxWidth().height(140.dp),
@@ -800,14 +773,18 @@ fun MetricGroupCard(
     val previewItems = remember(withPercent) { withPercent.take(5) }
 
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         shape = MaterialTheme.shapes.extraLarge,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                text = stringResource(group.titleRes),
+                style = MaterialTheme.typography.titleMedium,
+            )
             if (dimensions.size > 1) {
                 val selectedIdx = dimensions.indexOf(selectedDimension).coerceAtLeast(0)
-                TabRow(
+                PrimaryTabRow(
                     selectedTabIndex = selectedIdx,
                     containerColor = Color.Transparent,
                 ) {
@@ -828,7 +805,8 @@ fun MetricGroupCard(
             } else {
                 Text(
                     text = stringResource(dimensions.first().labelRes),
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
@@ -840,19 +818,11 @@ fun MetricGroupCard(
                     CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                 }
 
-                errorText != null -> Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = errorText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
-                }
+                errorText != null -> ErrorBannerCard(
+                    message = errorText,
+                    onRetry = onRetry,
+                    modifier = Modifier.padding(vertical = 4.dp),
+                )
 
                 previewItems.isEmpty() -> Box(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),

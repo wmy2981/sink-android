@@ -1,6 +1,11 @@
 package cool.sink.mobile.ui.screens
 
 import android.text.format.DateUtils
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,13 +28,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
@@ -38,15 +41,15 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberTopAppBarState
@@ -58,6 +61,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
@@ -75,11 +79,10 @@ import cool.sink.mobile.data.RealtimeLogEvent
 import cool.sink.mobile.data.SinkRepository
 import cool.sink.mobile.ui.asString
 import cool.sink.mobile.ui.components.CountersRow
-import cool.sink.mobile.ui.components.EmptyState
+import cool.sink.mobile.ui.components.ErrorBannerCard
 import cool.sink.mobile.ui.components.SlugFilterRow
 import cool.sink.mobile.ui.components.TrendChartCard
 import cool.sink.mobile.ui.components.countryFlag
-import cool.sink.mobile.ui.components.sinkTextFieldColors
 import cool.sink.mobile.ui.vm.RealtimeViewModel
 import cool.sink.mobile.util.RealtimeWindow
 import cool.sink.mobile.util.formatCompactNumber
@@ -95,7 +98,7 @@ fun RealtimeScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
 
     LaunchedEffect(lifecycleOwner, state.paused) {
         if (state.paused) return@LaunchedEffect
@@ -109,16 +112,20 @@ fun RealtimeScreen(
 
     Scaffold(
         topBar = {
-            LargeTopAppBar(
+            TopAppBar(
                 title = { Text(stringResource(R.string.realtime_title)) },
                 actions = {
-                    IconButton(onClick = viewModel::togglePaused) {
-                        Icon(
-                            imageVector = if (state.paused) Icons.Outlined.PlayArrow else Icons.Outlined.Pause,
-                            contentDescription = stringResource(
-                                if (state.paused) R.string.realtime_resume else R.string.realtime_pause,
-                            ),
-                        )
+                    val pauseDesc = stringResource(
+                        if (state.paused) R.string.realtime_resume else R.string.realtime_pause,
+                    )
+                    if (state.paused) {
+                        FilledTonalIconButton(onClick = viewModel::togglePaused) {
+                            Icon(Icons.Outlined.PlayArrow, contentDescription = pauseDesc)
+                        }
+                    } else {
+                        IconButton(onClick = viewModel::togglePaused) {
+                            Icon(Icons.Outlined.Pause, contentDescription = pauseDesc)
+                        }
                     }
                     IconButton(onClick = { viewModel.refresh() }) {
                         Icon(Icons.Outlined.Refresh, contentDescription = stringResource(R.string.action_retry))
@@ -221,23 +228,51 @@ fun RealtimeScreen(
 
                     state.eventsError != null && state.events.isEmpty() -> {
                         item(key = "events-error") {
-                            EmptyState(
-                                icon = Icons.Outlined.Public,
-                                title = stringResource(R.string.state_load_failed),
-                                subtitle = state.eventsError?.asString().orEmpty(),
-                                actionLabel = stringResource(R.string.action_retry),
-                                onAction = { viewModel.refresh() },
+                            ErrorBannerCard(
+                                message = state.eventsError?.asString().orEmpty(),
+                                onRetry = { viewModel.refresh() },
                             )
                         }
                     }
 
                     state.events.isEmpty() -> {
                         item(key = "events-empty") {
-                            EmptyState(
-                                icon = Icons.Outlined.Public,
-                                title = stringResource(R.string.realtime_no_events),
-                                subtitle = stringResource(R.string.realtime_no_events_hint),
-                            )
+                            Card(
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                                shape = MaterialTheme.shapes.extraLarge,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 24.dp, vertical = 28.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.secondaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Public,
+                                            contentDescription = null,
+                                            modifier = Modifier
+                                                .padding(12.dp)
+                                                .size(24.dp),
+                                        )
+                                    }
+                                    Text(
+                                        text = stringResource(R.string.realtime_no_events),
+                                        style = MaterialTheme.typography.titleSmall,
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.realtime_no_events_hint),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -313,6 +348,17 @@ private fun RealtimeStatusBadge(paused: Boolean, hasError: Boolean) {
         paused -> MaterialTheme.colorScheme.outline
         else -> MaterialTheme.colorScheme.primary
     }
+    val dotAlpha = if (!paused && !hasError) {
+        val transition = rememberInfiniteTransition(label = "realtime-pulse")
+        transition.animateFloat(
+            initialValue = 1f,
+            targetValue = 0.25f,
+            animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
+            label = "dot-alpha",
+        ).value
+    } else {
+        1f
+    }
     val label = stringResource(
         when {
             hasError -> R.string.realtime_status_error
@@ -329,7 +375,13 @@ private fun RealtimeStatusBadge(paused: Boolean, hasError: Boolean) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(dotColor))
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .alpha(dotAlpha)
+                    .clip(CircleShape)
+                    .background(dotColor),
+            )
             Text(label, style = MaterialTheme.typography.labelMedium)
         }
     }
@@ -338,7 +390,7 @@ private fun RealtimeStatusBadge(paused: Boolean, hasError: Boolean) {
 @Composable
 private fun RealtimeLocationsCard(locations: List<RealtimeLocation>) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         shape = MaterialTheme.shapes.extraLarge,
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -398,7 +450,7 @@ private fun RealtimeEventCard(
     }
 
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         shape = RoundedCornerShape(18.dp),
         modifier = Modifier
             .fillMaxWidth()

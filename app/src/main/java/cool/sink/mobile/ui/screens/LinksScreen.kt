@@ -77,6 +77,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -91,6 +92,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -143,7 +145,7 @@ fun LinksScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
 
     var selectedLink by remember { mutableStateOf<Link?>(null) }
     var pendingDelete by remember { mutableStateOf<Link?>(null) }
@@ -167,7 +169,7 @@ fun LinksScreen(
 
     Scaffold(
         topBar = {
-            LargeTopAppBar(
+            TopAppBar(
                 title = {
                     val count = state.totalCount
                     val titleText = stringResource(R.string.links_title)
@@ -213,7 +215,10 @@ fun LinksScreen(
                 singleLine = true,
                 shape = RoundedCornerShape(28.dp),
                 colors = sinkTextFieldColors(
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                    focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
+                    unfocusedBorderColor = Color.Transparent,
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 ),
             )
 
@@ -436,6 +441,7 @@ fun LinksScreen(
         val shortUrl = buildShortUrl(state.baseUrl, link.slug)
         LinkDetailSheet(
             link = link,
+            counters = link.id?.let { state.counters[it] },
             host = state.host,
             shortUrl = shortUrl,
             onDismiss = { selectedLink = null },
@@ -577,7 +583,7 @@ private fun LinkCard(
         onClick = onOpen,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Column(
             modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 6.dp, bottom = 14.dp),
@@ -837,7 +843,7 @@ private fun SearchResultRow(
             .fillMaxWidth()
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Row(
             modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 6.dp, bottom = 12.dp),
@@ -1034,6 +1040,7 @@ private fun TagPickerSheet(
 @Composable
 private fun LinkDetailSheet(
     link: Link,
+    counters: LinkCounters?,
     host: String,
     shortUrl: String,
     onDismiss: () -> Unit,
@@ -1119,6 +1126,39 @@ private fun LinkDetailSheet(
             InfoRow(stringResource(R.string.info_updated), formatDateTime(link.updatedAt) ?: "-")
             if (link.expiration != null) {
                 InfoRow(stringResource(R.string.info_expires), formatDateTime(link.expiration) ?: "-")
+            }
+            if (counters != null) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onAnalytics),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        StatBadge(
+                            icon = Icons.Outlined.TouchApp,
+                            value = counters.visits,
+                            label = stringResource(R.string.stat_visits),
+                        )
+                        StatBadge(
+                            icon = Icons.Outlined.People,
+                            value = counters.visitors,
+                            label = stringResource(R.string.stat_visitors),
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Icon(
+                            imageVector = Icons.Outlined.Analytics,
+                            contentDescription = stringResource(R.string.action_analytics),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
             }
 
             Spacer(Modifier.height(4.dp))

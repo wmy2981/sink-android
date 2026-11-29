@@ -25,13 +25,13 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -100,7 +100,7 @@ fun AnalyticsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
     var qrUrl by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(refreshSignal) {
@@ -137,7 +137,7 @@ fun AnalyticsScreen(
                     },
                 )
             } else {
-                LargeTopAppBar(
+                TopAppBar(
                     title = { Text(stringResource(R.string.analytics_title)) },
                     actions = {
                         if (onSettings != null) {
@@ -199,7 +199,7 @@ fun AnalyticsScreen(
                 }
 
                 item(key = "controls") {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (!state.isLinkDetail) {
                             SlugFilterRow(
                                 repository = repository,
@@ -207,30 +207,13 @@ fun AnalyticsScreen(
                                 onSlugsChange = viewModel::onSelectedSlugsChange,
                             )
                         }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            DateRangeSelector(
-                                preset = state.preset,
-                                startAt = state.startAt,
-                                endAt = state.endAt,
-                                onSelectPreset = viewModel::selectPreset,
-                                onSelectCustomRange = viewModel::selectCustomRange,
-                            )
-                            Spacer(Modifier.weight(1f))
-                            FilterChip(
-                                selected = state.viewMode == AnalyticsViewMode.TREND,
-                                onClick = { viewModel.selectViewMode(AnalyticsViewMode.TREND) },
-                                label = { Text(stringResource(R.string.analytics_trend)) },
-                            )
-                            FilterChip(
-                                selected = state.viewMode == AnalyticsViewMode.HEATMAP,
-                                onClick = { viewModel.selectViewMode(AnalyticsViewMode.HEATMAP) },
-                                label = { Text(stringResource(R.string.analytics_heatmap)) },
-                            )
-                        }
+                        DateRangeSelector(
+                            preset = state.preset,
+                            startAt = state.startAt,
+                            endAt = state.endAt,
+                            onSelectPreset = viewModel::selectPreset,
+                            onSelectCustomRange = viewModel::selectCustomRange,
+                        )
                     }
                 }
 
@@ -241,6 +224,25 @@ fun AnalyticsScreen(
                         errorText = state.countersError?.asString(),
                         onRetry = { viewModel.refresh() },
                     )
+                }
+
+                item(key = "chart-mode") {
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        SegmentedButton(
+                            selected = state.viewMode == AnalyticsViewMode.TREND,
+                            onClick = { viewModel.selectViewMode(AnalyticsViewMode.TREND) },
+                            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                        ) {
+                            Text(stringResource(R.string.analytics_trend))
+                        }
+                        SegmentedButton(
+                            selected = state.viewMode == AnalyticsViewMode.HEATMAP,
+                            onClick = { viewModel.selectViewMode(AnalyticsViewMode.HEATMAP) },
+                            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                        ) {
+                            Text(stringResource(R.string.analytics_heatmap))
+                        }
+                    }
                 }
 
                 item(key = "chart") {
@@ -306,7 +308,7 @@ private fun LinkSummaryHeader(
     onQrCode: () -> Unit,
 ) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         shape = MaterialTheme.shapes.extraLarge,
         modifier = Modifier.fillMaxWidth(),
     ) {
