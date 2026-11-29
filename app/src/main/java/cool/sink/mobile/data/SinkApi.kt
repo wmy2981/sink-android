@@ -44,6 +44,43 @@ interface SinkApi {
     @GET("api/stats/counters")
     suspend fun linkCounters(@Query("id") ids: String): LinkCountersResponse
 
+    @GET("api/stats/counters")
+    suspend fun statsCounters(
+        @Query("id") id: String? = null,
+        @Query("slug") slug: String? = null,
+        @Query("startAt") startAt: Long? = null,
+        @Query("endAt") endAt: Long? = null,
+    ): LinkCountersResponse
+
+    @GET("api/stats/views")
+    suspend fun statsViews(
+        @Query("unit") unit: String,
+        @Query("clientTimezone") clientTimezone: String,
+        @Query("id") id: String? = null,
+        @Query("slug") slug: String? = null,
+        @Query("startAt") startAt: Long? = null,
+        @Query("endAt") endAt: Long? = null,
+    ): ViewsResponse
+
+    @GET("api/stats/heatmap")
+    suspend fun statsHeatmap(
+        @Query("clientTimezone") clientTimezone: String,
+        @Query("id") id: String? = null,
+        @Query("slug") slug: String? = null,
+        @Query("startAt") startAt: Long? = null,
+        @Query("endAt") endAt: Long? = null,
+    ): HeatmapResponse
+
+    @GET("api/stats/metrics")
+    suspend fun statsMetrics(
+        @Query("type") type: String,
+        @Query("limit") limit: Int = 50,
+        @Query("id") id: String? = null,
+        @Query("slug") slug: String? = null,
+        @Query("startAt") startAt: Long? = null,
+        @Query("endAt") endAt: Long? = null,
+    ): MetricsResponse
+
     @GET("api/link/query")
     suspend fun queryLink(@Query("slug") slug: String): Link
 

@@ -93,6 +93,68 @@ class SinkRepository(
         return wrap { api().linkCounters(ids.joinToString(",")).data.orEmpty() }
     }
 
+    suspend fun statsCounters(
+        id: String? = null,
+        slug: String? = null,
+        startAt: Long? = null,
+        endAt: Long? = null,
+    ): LinkCounters = wrap {
+        api().statsCounters(id = id, slug = slug, startAt = startAt, endAt = endAt)
+            .data?.firstOrNull() ?: LinkCounters()
+    }
+
+    suspend fun statsViews(
+        unit: String,
+        clientTimezone: String,
+        id: String? = null,
+        slug: String? = null,
+        startAt: Long? = null,
+        endAt: Long? = null,
+    ): List<ViewDataPoint> = wrap {
+        api().statsViews(
+            unit = unit,
+            clientTimezone = clientTimezone,
+            id = id,
+            slug = slug,
+            startAt = startAt,
+            endAt = endAt,
+        ).data.orEmpty()
+    }
+
+    suspend fun statsHeatmap(
+        clientTimezone: String,
+        id: String? = null,
+        slug: String? = null,
+        startAt: Long? = null,
+        endAt: Long? = null,
+    ): List<HeatmapDataPoint> = wrap {
+        api().statsHeatmap(
+            clientTimezone = clientTimezone,
+            id = id,
+            slug = slug,
+            startAt = startAt,
+            endAt = endAt,
+        ).data.orEmpty()
+    }
+
+    suspend fun statsMetrics(
+        type: String,
+        limit: Int = 50,
+        id: String? = null,
+        slug: String? = null,
+        startAt: Long? = null,
+        endAt: Long? = null,
+    ): List<MetricItem> = wrap {
+        api().statsMetrics(
+            type = type,
+            limit = limit,
+            id = id,
+            slug = slug,
+            startAt = startAt,
+            endAt = endAt,
+        ).data.orEmpty()
+    }
+
     suspend fun link(slug: String): Link = wrap { api().queryLink(slug) }
 
     suspend fun createLink(payload: CreateLinkPayload): Link = wrap { api().createLink(payload).link }

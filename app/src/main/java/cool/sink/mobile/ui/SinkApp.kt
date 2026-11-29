@@ -8,21 +8,38 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Analytics
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import cool.sink.mobile.AppContainer
+import cool.sink.mobile.R
+import cool.sink.mobile.ui.screens.AnalyticsScreen
 import cool.sink.mobile.ui.screens.ConnectScreen
 import cool.sink.mobile.ui.screens.LinkEditScreen
 import cool.sink.mobile.ui.screens.LinksScreen
@@ -32,6 +49,8 @@ import cool.sink.mobile.ui.theme.SinkTheme
 private object Routes {
     const val CONNECT = "connect"
     const val LINKS = "links"
+    const val ANALYTICS = "analytics"
+    const val LINK_ANALYTICS = "analytics/link?slug={slug}"
     const val EDIT = "edit?slug={slug}"
     const val SETTINGS = "settings"
 }
@@ -55,89 +74,181 @@ fun SinkApp(container: AppContainer) {
             val startDestination = remember {
                 if (current.isConnected) Routes.LINKS else Routes.CONNECT
             }
+            val backStackEntry by navController.currentBackStackEntryAsState()
+            val currentRoute = backStackEntry?.destination?.route
+            val topLevelRoutes = setOf(Routes.LINKS, Routes.ANALYTICS)
+            val showBottomBar = currentRoute in topLevelRoutes
 
-            NavHost(
-                navController = navController,
-                startDestination = startDestination,
-                enterTransition = {
-                    slideInHorizontally(animationSpec = tween(240)) { fullWidth -> fullWidth }
+            Scaffold(
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                bottomBar = {
+                    if (showBottomBar) {
+                        NavigationBar {
+                            NavigationBarItem(
+                                selected = backStackEntry?.destination?.hierarchy?.any { it.route == Routes.LINKS } == true,
+                                onClick = {
+                                    navController.navigate(Routes.LINKS) {
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                },
+                                icon = { Icon(Icons.Outlined.Link, contentDescription = null) },
+                                label = { Text(stringResource(R.string.nav_links)) },
+                            )
+                            NavigationBarItem(
+                                selected = backStackEntry?.destination?.hierarchy?.any { it.route == Routes.ANALYTICS } == true,
+                                onClick = {
+                                    navController.navigate(Routes.ANALYTICS) {
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                },
+                                icon = { Icon(Icons.Outlined.Analytics, contentDescription = null) },
+                                label = { Text(stringResource(R.string.nav_analytics)) },
+                            )
+                        }
+                    }
                 },
-                exitTransition = {
-                    slideOutHorizontally(animationSpec = tween(240)) { fullWidth -> -fullWidth / 4 } +
-                        fadeOut(animationSpec = tween(180))
-                },
-                popEnterTransition = {
-                    slideInHorizontally(animationSpec = tween(240)) { fullWidth -> -fullWidth / 4 } +
-                        fadeIn(animationSpec = tween(180))
-                },
-                popExitTransition = {
-                    slideOutHorizontally(animationSpec = tween(240)) { fullWidth -> fullWidth }
-                },
-            ) {
-                composable(Routes.CONNECT) {
-                    ConnectScreen(
-                        repository = container.repository,
-                        onConnected = {
-                            navController.navigate(Routes.LINKS) {
-                                popUpTo(Routes.CONNECT) { inclusive = true }
-                                launchSingleTop = true
-                            }
-                        },
-                    )
-                }
+            ) { innerPadding ->
+                NavHost(
+                    navController = navController,
+                    startDestination = startDestination,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .consumeWindowInsets(innerPadding),
+                    enterTransition = {
+                        if (targetState.destination.route in topLevelRoutes && initialState.destination.route in topLevelRoutes) {
+                            fadeIn(animationSpec = tween(180))
+                        } else {
+                            slideInHorizontally(animationSpec = tween(240)) { fullWidth -> fullWidth }
+                        }
+                    },
+                    exitTransition = {
+                        if (targetState.destination.route in topLevelRoutes && initialState.destination.route in topLevelRoutes) {
+                            fadeOut(animationSpec = tween(150))
+                        } else {
+                            slideOutHorizontally(animationSpec = tween(240)) { fullWidth -> -fullWidth / 4 } +
+                                fadeOut(animationSpec = tween(180))
+                        }
+                    },
+                    popEnterTransition = {
+                        slideInHorizontally(animationSpec = tween(240)) { fullWidth -> -fullWidth / 4 } +
+                            fadeIn(animationSpec = tween(180))
+                    },
+                    popExitTransition = {
+                        slideOutHorizontally(animationSpec = tween(240)) { fullWidth -> fullWidth }
+                    },
+                ) {
+                    composable(Routes.CONNECT) {
+                        ConnectScreen(
+                            repository = container.repository,
+                            onConnected = {
+                                navController.navigate(Routes.LINKS) {
+                                    popUpTo(Routes.CONNECT) { inclusive = true }
+                                    launchSingleTop = true
+                                }
+                            },
+                        )
+                    }
 
-                composable(Routes.LINKS) { entry ->
-                    val refreshSignal by entry.savedStateHandle
-                        .getStateFlow("links_refresh", false)
-                        .collectAsStateWithLifecycle()
-                    LinksScreen(
-                        repository = container.repository,
-                        refreshSignal = refreshSignal,
-                        onRefreshHandled = { entry.savedStateHandle["links_refresh"] = false },
-                        onCreate = { navController.navigate("edit") },
-                        onEdit = { slug ->
-                            navController.navigate("edit?slug=${Uri.encode(slug)}")
-                        },
-                        onSettings = { navController.navigate(Routes.SETTINGS) },
-                    )
-                }
+                    composable(Routes.LINKS) { entry ->
+                        val refreshSignal by entry.savedStateHandle
+                            .getStateFlow("links_refresh", false)
+                            .collectAsStateWithLifecycle()
+                        LinksScreen(
+                            repository = container.repository,
+                            refreshSignal = refreshSignal,
+                            onRefreshHandled = { entry.savedStateHandle["links_refresh"] = false },
+                            onCreate = { navController.navigate("edit") },
+                            onEdit = { slug ->
+                                navController.navigate("edit?slug=${Uri.encode(slug)}")
+                            },
+                            onAnalytics = { slug ->
+                                navController.navigate("analytics/link?slug=${Uri.encode(slug)}")
+                            },
+                            onSettings = { navController.navigate(Routes.SETTINGS) },
+                        )
+                    }
 
-                composable(
-                    route = Routes.EDIT,
-                    arguments = listOf(
-                        navArgument("slug") {
-                            type = NavType.StringType
-                            nullable = true
-                            defaultValue = null
-                        },
-                    ),
-                ) { entry ->
-                    val slug = entry.arguments?.getString("slug")
-                    LinkEditScreen(
-                        repository = container.repository,
-                        slug = slug,
-                        onBack = { navController.popBackStack() },
-                        onSaved = {
-                            navController.previousBackStackEntry
-                                ?.savedStateHandle
-                                ?.set("links_refresh", true)
-                            navController.popBackStack()
-                        },
-                    )
-                }
+                    composable(Routes.ANALYTICS) {
+                        AnalyticsScreen(
+                            repository = container.repository,
+                            onSettings = { navController.navigate(Routes.SETTINGS) },
+                            onOpenLinkAnalytics = { slug ->
+                                navController.navigate("analytics/link?slug=${Uri.encode(slug)}")
+                            },
+                        )
+                    }
 
-                composable(Routes.SETTINGS) {
-                    SettingsScreen(
-                        repository = container.repository,
-                        settingsStore = container.settingsStore,
-                        onBack = { navController.popBackStack() },
-                        onDisconnected = {
-                            navController.navigate(Routes.CONNECT) {
-                                popUpTo(0) { inclusive = true }
-                                launchSingleTop = true
-                            }
-                        },
-                    )
+                    composable(
+                        route = Routes.LINK_ANALYTICS,
+                        arguments = listOf(
+                            navArgument("slug") {
+                                type = NavType.StringType
+                                nullable = false
+                            },
+                        ),
+                    ) { entry ->
+                        val slug = entry.arguments?.getString("slug").orEmpty()
+                        val refreshSignal by entry.savedStateHandle
+                            .getStateFlow("links_refresh", false)
+                            .collectAsStateWithLifecycle()
+                        AnalyticsScreen(
+                            repository = container.repository,
+                            slug = slug,
+                            refreshSignal = refreshSignal,
+                            onRefreshHandled = { entry.savedStateHandle["links_refresh"] = false },
+                            onBack = { navController.popBackStack() },
+                            onEditLink = { targetSlug ->
+                                navController.navigate("edit?slug=${Uri.encode(targetSlug)}")
+                            },
+                        )
+                    }
+
+                    composable(
+                        route = Routes.EDIT,
+                        arguments = listOf(
+                            navArgument("slug") {
+                                type = NavType.StringType
+                                nullable = true
+                                defaultValue = null
+                            },
+                        ),
+                    ) { entry ->
+                        val slug = entry.arguments?.getString("slug")
+                        LinkEditScreen(
+                            repository = container.repository,
+                            slug = slug,
+                            onBack = { navController.popBackStack() },
+                            onSaved = {
+                                navController.previousBackStackEntry
+                                    ?.savedStateHandle
+                                    ?.set("links_refresh", true)
+                                navController.popBackStack()
+                            },
+                        )
+                    }
+
+                    composable(Routes.SETTINGS) {
+                        SettingsScreen(
+                            repository = container.repository,
+                            settingsStore = container.settingsStore,
+                            onBack = { navController.popBackStack() },
+                            onDisconnected = {
+                                navController.navigate(Routes.CONNECT) {
+                                    popUpTo(0) { inclusive = true }
+                                    launchSingleTop = true
+                                }
+                            },
+                        )
+                    }
                 }
             }
         }

@@ -182,4 +182,46 @@ class SinkApiFactoryTest {
         assertEquals("docs", request.requestUrl?.queryParameter("tag"))
         assertEquals(42, response.count)
     }
+
+    @Test
+    fun `stats endpoints parse numeric and string WAE rows`() {
+        server.enqueue(
+            MockResponse().setResponseCode(200).setHeader("Content-Type", "application/json")
+                .setBody("""{"data":[{"visits":"120","visitors":"45","referers":"8"}]}"""),
+        )
+        server.enqueue(
+            MockResponse().setResponseCode(200).setHeader("Content-Type", "application/json")
+                .setBody("""{"data":[{"time":"2026-06-15","visits":"60","visitors":20}]}"""),
+        )
+        server.enqueue(
+            MockResponse().setResponseCode(200).setHeader("Content-Type", "application/json")
+                .setBody("""{"data":[{"weekday":"1","hour":"14","visits":"10","visitors":"5"}]}"""),
+        )
+        server.enqueue(
+            MockResponse().setResponseCode(200).setHeader("Content-Type", "application/json")
+                .setBody("""{"data":[{"name":"US","count":"33"}]}"""),
+        )
+
+        val api = factory.create(server.url("/").toString(), "token")
+        kotlinx.coroutines.runBlocking {
+            val c = api.statsCounters(startAt = 100L, endAt = 200L).data.orEmpty().single()
+            assertEquals(120L, c.visits)
+            assertEquals(45L, c.visitors)
+            assertEquals(8L, c.referers)
+
+            val v = api.statsViews(unit = "day", clientTimezone = "UTC", startAt = 100L, endAt = 200L).data.orEmpty().single()
+            assertEquals("2026-06-15", v.time)
+            assertEquals(60L, v.visits)
+            assertEquals(20L, v.visitors)
+
+            val h = api.statsHeatmap(clientTimezone = "UTC", startAt = 100L, endAt = 200L).data.orEmpty().single()
+            assertEquals(1, h.weekday)
+            assertEquals(14, h.hour)
+            assertEquals(10L, h.visits)
+
+            val m = api.statsMetrics(type = "country", limit = 50).data.orEmpty().single()
+            assertEquals("US", m.name)
+            assertEquals(33L, m.count)
+        }
+    }
 }

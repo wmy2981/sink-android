@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Check
@@ -126,6 +127,7 @@ fun LinksScreen(
     onRefreshHandled: () -> Unit,
     onCreate: () -> Unit,
     onEdit: (String) -> Unit,
+    onAnalytics: (String) -> Unit,
     onSettings: () -> Unit,
     viewModel: LinksViewModel = viewModel(factory = LinksViewModel.factory(repository)),
 ) {
@@ -333,6 +335,7 @@ fun LinksScreen(
                                         shareText(context, buildShortUrl(state.baseUrl, link.slug))
                                     },
                                     onEdit = { onEdit(link.slug) },
+                                    onAnalytics = { onAnalytics(link.slug) },
                                     onDelete = { pendingDelete = link },
                                 )
                             }
@@ -381,6 +384,10 @@ fun LinksScreen(
             onEdit = {
                 selectedLink = null
                 onEdit(link.slug)
+            },
+            onAnalytics = {
+                selectedLink = null
+                onAnalytics(link.slug)
             },
             onDelete = {
                 selectedLink = null
@@ -483,6 +490,7 @@ private fun LinkCard(
     onOpenTarget: () -> Unit,
     onShare: () -> Unit,
     onEdit: () -> Unit,
+    onAnalytics: () -> Unit,
     onDelete: () -> Unit,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
@@ -572,6 +580,14 @@ private fun LinkCard(
                             onClick = {
                                 menuExpanded = false
                                 onShare()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.action_analytics)) },
+                            leadingIcon = { Icon(Icons.Outlined.Analytics, contentDescription = null) },
+                            onClick = {
+                                menuExpanded = false
+                                onAnalytics()
                             },
                         )
                         DropdownMenuItem(
@@ -774,6 +790,7 @@ private fun LinkDetailSheet(
     onShare: () -> Unit,
     onQrCode: () -> Unit,
     onEdit: () -> Unit,
+    onAnalytics: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -888,6 +905,13 @@ private fun LinkDetailSheet(
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.action_open))
                 }
+                OutlinedButton(onClick = onAnalytics, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Outlined.Analytics, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.action_analytics))
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))

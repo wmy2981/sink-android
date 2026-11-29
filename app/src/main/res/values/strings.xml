@@ -203,4 +203,41 @@
     <string name="error_server">Instance unavailable (HTTP %1$d)</string>
     <string name="error_http">Request failed (HTTP %1$d)</string>
     <string name="snackbar_deleted">Deleted %1$s</string>
+
+    <!-- Navigation & Analytics -->
+    <string name="nav_links">Links</string>
+    <string name="nav_analytics">Analytics</string>
+    <string name="action_analytics">Analytics</string>
+    <string name="analytics_title">Analytics</string>
+    <string name="analytics_slug_filter_placeholder">Filter by slug</string>
+    <string name="analytics_trend">Trend</string>
+    <string name="analytics_heatmap">Heatmap</string>
+    <string name="analytics_no_data">No data in this range</string>
+    <string name="analytics_view_all">View all (%1$d)</string>
+    <string name="date_preset_today">Today</string>
+    <string name="date_preset_last_24h">Last 24 hours</string>
+    <string name="date_preset_this_week">This week</string>
+    <string name="date_preset_last_7d">Last 7 days</string>
+    <string name="date_preset_this_month">This month</string>
+    <string name="date_preset_last_30d">Last 30 days</string>
+    <string name="date_preset_last_90d">Last 90 days</string>
+    <string name="date_preset_custom">Custom range</string>
+    <string name="metric_group_location">Location</string>
+    <string name="metric_group_traffic">Traffic</string>
+    <string name="metric_group_locale">Locale</string>
+    <string name="metric_group_device">Device</string>
+    <string name="metric_group_browser">System</string>
+    <string name="metric_country">Country</string>
+    <string name="metric_region">Region</string>
+    <string name="metric_city">City</string>
+    <string name="metric_referer">Referrer</string>
+    <string name="metric_slug">Slug</string>
+    <string name="metric_language">Language</string>
+    <string name="metric_timezone">Timezone</string>
+    <string name="metric_device">Device</string>
+    <string name="metric_device_type">Device type</string>
+    <string name="metric_os">OS</string>
+    <string name="metric_browser">Browser</string>
+    <string name="metric_browser_type">Browser type</string>
+    <string name="metric_unknown">(Direct / Unknown)</string>
 </resources>

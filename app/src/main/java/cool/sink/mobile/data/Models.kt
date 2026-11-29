@@ -65,7 +65,7 @@ data class LinkCountResponse(
 /** Usage counters shown on link cards; absent rows mean zero activity. */
 @Serializable
 data class LinkCounters(
-    val id: String,
+    val id: String = "",
     val visits: Long = 0,
     val visitors: Long = 0,
     val referers: Long = 0,
@@ -74,6 +74,42 @@ data class LinkCounters(
 @Serializable
 data class LinkCountersResponse(
     val data: List<LinkCounters>? = null,
+)
+
+@Serializable
+data class ViewDataPoint(
+    val time: String = "",
+    val visits: Long = 0,
+    val visitors: Long = 0,
+)
+
+@Serializable
+data class ViewsResponse(
+    val data: List<ViewDataPoint>? = null,
+)
+
+@Serializable
+data class HeatmapDataPoint(
+    val weekday: Int = 1,
+    val hour: Int = 0,
+    val visits: Long = 0,
+    val visitors: Long = 0,
+)
+
+@Serializable
+data class HeatmapResponse(
+    val data: List<HeatmapDataPoint>? = null,
+)
+
+@Serializable
+data class MetricItem(
+    val name: String = "",
+    val count: Long = 0,
+)
+
+@Serializable
+data class MetricsResponse(
+    val data: List<MetricItem>? = null,
 )
 
 @Serializable
