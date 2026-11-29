@@ -9,10 +9,14 @@ A third-party native Android client for [Sink](https://github.com/ccbikai/Sink),
 ## Features
 
 - **Connect an instance** — enter the instance URL and `NUXT_SITE_TOKEN`; the app validates them with `/api/verify` before saving.
-- **Link list** — site icons and usage counters in the web dashboard style, cursor pagination, pull to refresh, and infinite scrolling; search by slug, URL, or note; sort by date or slug; filter by status (active, expired, all) and tags.
-- **Create, edit, delete** — target URL, custom slug, note, expiration date, up to 10 tags, password protection, query forwarding, cloaking, reverse proxy, unsafe warnings, social preview fields (title, description, image), app-store redirects, and geo routing.
+- **Link list** — site icons and usage counters in the web dashboard style, total link count, cursor pagination, pull to refresh, and infinite scrolling; search by slug, URL, or note; sort by date or slug; filter by status (active, expired, all) and tags.
+- **Create, edit, delete** — target URL, custom slug, note, expiration date, up to 10 tags, password protection, query forwarding, cloaking, reverse proxy, unsafe warnings, social preview fields (title, description, image), app-store redirects, geo routing, and an unsaved-changes discard confirmation prompt.
 - **Editing helpers** — random slugs that follow the instance's configured length, AI-suggested slugs, AI-generated social title and description, a UTM builder, and OpenGraph image upload.
-- **Quick actions** — copy the short link, open it in a browser, share it with other apps, or show a QR code.
+- **Analytics & per-link stats** — global and per-link analytics with date presets and custom date range picker, visit/visitor/referrer counters, trend area/line/bar chart, weekly hour heatmap, and full metric breakdowns (country, region, city, referrer, slug, language, timezone, device, OS, browser).
+- **Realtime traffic** — live-polling traffic view with selectable windows (5m to 24h / today), slug filter, pause/resume toggle, bar trend chart, active locations, and recent visit stream.
+- **Link health check** — batch target URL availability checker with configurable batch size and timeout, progress bar, dynamic status-code filter tabs, and quick edit/analytics/delete actions.
+- **Data & migration** — export links (all/active/expired) as JSON, import links in batches with validation and failed-item export, export access stats as CSV, trigger manual R2 backup, and run/monitor KV-to-D1 migration.
+- **Quick actions** — copy the short link, open it in a browser, share it with other apps, or show and save a color-customizable QR code PNG.
 - **Appearance** — follow the system theme, or force light or dark; Android 12+ can use the system wallpaper palette.
 - **Localized UI** — English and Simplified Chinese, following the system language.
 - **Private by default** — credentials stay in the app's private DataStore and are never uploaded anywhere else.
@@ -70,10 +74,23 @@ Release signing is injected through repository secrets: `KEYSTORE_BASE64`, `KEYS
 | --- | --- |
 | `GET /api/verify` | Validate the token and read the current identity |
 | `GET /api/link/list` | List links with pagination (sort/status/tag/cursor) |
+| `GET /api/link/count` | Count links matching status, tag, or keyword filters |
 | `GET /api/link/search` | Keyword search |
 | `GET /api/link/tags` | Tags and their counts |
-| `GET /api/stats/counters` | Visits, visitors, and referrers per link |
-| `GET /api/link/query` | Read one link before editing |
+| `GET /api/stats/counters` | Visits, visitors, and referrers (global, filtered, or per-link) |
+| `GET /api/stats/views` | Time-bucketed visits and visitors trend |
+| `GET /api/stats/heatmap` | Weekday-by-hour activity heatmap |
+| `GET /api/stats/metrics` | Breakdown metrics (country, region, city, referrer, slug, device, OS, browser, etc.) |
+| `GET /api/stats/export` | Export per-link access statistics as CSV |
+| `GET /api/logs/events` | Recent visit event log stream |
+| `GET /api/logs/locations` | Active geographic locations for realtime traffic |
+| `POST /api/link/check` | Batch check target URL reachability and HTTP status |
+| `GET /api/link/export` | Paginated JSON export of links |
+| `POST /api/link/import` | Batch JSON import of links |
+| `POST /api/backup` | Trigger manual backup to R2 |
+| `GET /api/link/migration/status` | Read KV-to-D1 migration status |
+| `POST /api/link/migration/run` | Run one page of KV-to-D1 migration |
+| `GET /api/link/query` | Read one link before editing or viewing stats |
 | `POST /api/link/create` | Create a link |
 | `PUT /api/link/edit` | Edit a link (preserving advanced fields set on the web) |
 | `POST /api/link/delete` | Delete a link |
@@ -86,6 +103,7 @@ Authentication uses the `Authorization: Bearer <NUXT_SITE_TOKEN>` header.
 ## Known limitations
 
 - Site-token authentication only; interactive Cloudflare Access browser login is not supported.
+- The 3D WebGL globe on the web Realtime page and the GeoJSON world choropleth map on the web Analytics page are omitted on mobile; active location chips and full country/region/city breakdowns are provided instead.
 - Image upload requires R2, AI suggestions require Workers AI, and reverse proxy mode must be enabled on the instance; the app shows a clear error when a feature is unavailable.
 - The random-slug button follows the instance's `NUXT_PUBLIC_SLUG_DEFAULT_LENGTH`. If the dashboard page cannot be read (for example behind Cloudflare Access), it falls back to 6 characters.
 - Link icons are loaded from `unavatar.webp.se`, the same favicon service the web dashboard uses.
@@ -97,8 +115,8 @@ Authentication uses the `Authorization: Bearer <NUXT_SITE_TOKEN>` header.
 ```
 app/src/main/java/cool/sink/mobile
 ├── data/          # Models, Retrofit API, DataStore, repository
-├── ui/            # Compose theme, components, screens, view models
-├── util/          # Formatting, URL validation, QR codes
+├── ui/            # Compose theme, charts & components, screens, view models
+├── util/          # Formatting, analytics time, import/export, URL validation, QR codes
 ├── MainActivity.kt
 └── SinkApplication.kt
 ```
