@@ -1,8 +1,15 @@
 package cool.sink.mobile.ui.components
 
+import android.graphics.Bitmap
+import android.graphics.Color as AndroidColor
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,26 +19,37 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,6 +57,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cool.sink.mobile.R
 import cool.sink.mobile.util.generateQrCode
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Outlined text field colors that keep placeholders visibly lighter than typed text, so a hint
@@ -182,9 +203,45 @@ fun ConfirmDialog(
     )
 }
 
+private val qrColorPresets = listOf(
+    Color(0xFF000000),
+    Color(0xFF146C43),
+    Color(0xFF1D4ED8),
+    Color(0xFF7C3AED),
+    Color(0xFFDC2626),
+    Color(0xFFD97706),
+)
+
 @Composable
 fun QrCodeDialog(text: String, onDismiss: () -> Unit) {
-    val bitmap = remember(text) { runCatching { generateQrCode(text) }.getOrNull() }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var selectedColor by remember { mutableIntStateOf(AndroidColor.BLACK) }
+    val bitmap = remember(text, selectedColor) {
+        runCatching { generateQrCode(text, foregroundColor = selectedColor) }.getOrNull()
+    }
+    val slugPart = remember(text) {
+        text.trimEnd('/').substringAfterLast('/').ifBlank { "link" }
+            .replace(Regex("[^a-zA-Z0-9_-]"), "_")
+    }
+    val saveLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("image/png"),
+    ) { uri ->
+        val currentBitmap = bitmap ?: return@rememberLauncherForActivityResult
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use { stream ->
+                        currentBitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
+                    } == true
+                }.getOrDefault(false)
+            }
+            val messageRes = if (saved) R.string.qr_code_saved else R.string.qr_code_save_failed
+            Toast.makeText(context, context.getString(messageRes), Toast.LENGTH_SHORT).show()
+        }
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.qr_code_title)) },
@@ -207,6 +264,42 @@ fun QrCodeDialog(text: String, onDismiss: () -> Unit) {
                                 .padding(10.dp),
                         )
                     }
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        qrColorPresets.forEach { preset ->
+                            val argb = preset.toArgb()
+                            val isSelected = selectedColor == argb
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .background(preset)
+                                    .border(
+                                        width = if (isSelected) 2.5.dp else 1.dp,
+                                        color = if (isSelected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.outlineVariant
+                                        },
+                                        shape = CircleShape,
+                                    )
+                                    .clickable { selectedColor = argb },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (isSelected) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Check,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
                 } else {
                     Text(stringResource(R.string.qr_code_failed), color = MaterialTheme.colorScheme.error)
                 }
@@ -218,6 +311,17 @@ fun QrCodeDialog(text: String, onDismiss: () -> Unit) {
                     textAlign = TextAlign.Center,
                 )
             }
+        },
+        dismissButton = if (bitmap != null) {
+            {
+                OutlinedButton(onClick = { saveLauncher.launch("qr_$slugPart.png") }) {
+                    Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.qr_code_save))
+                }
+            }
+        } else {
+            null
         },
         confirmButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }

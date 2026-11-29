@@ -34,6 +34,13 @@ interface SinkApi {
     @GET("api/link/tags")
     suspend fun tags(): List<TagCount>
 
+    @GET("api/link/count")
+    suspend fun countLinks(
+        @Query("status") status: String = "active",
+        @Query("tag") tag: String? = null,
+        @Query("q") query: String? = null,
+    ): LinkCountResponse
+
     @GET("api/stats/counters")
     suspend fun linkCounters(@Query("id") ids: String): LinkCountersResponse
 

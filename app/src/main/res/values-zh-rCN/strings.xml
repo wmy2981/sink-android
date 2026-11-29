@@ -20,6 +20,9 @@
     <string name="clip_label_short_link">短链</string>
     <string name="qr_code_title">二维码</string>
     <string name="qr_code_failed">二维码生成失败</string>
+    <string name="qr_code_save">保存图片</string>
+    <string name="qr_code_saved">二维码已保存</string>
+    <string name="qr_code_save_failed">保存二维码失败</string>
     <string name="cd_short_link_qr">短链二维码</string>
 
     <!-- 连接 -->
@@ -153,6 +156,9 @@
     <string name="error_image_read">无法读取所选图片</string>
     <string name="error_ai_failed">AI 没有返回结果，请稍后再试</string>
     <string name="error_not_supported">实例未启用该功能（例如未绑定 Workers AI 或 R2）</string>
+    <string name="dialog_discard_title">放弃未保存的更改？</string>
+    <string name="dialog_discard_message">当前表单有未保存的内容，确定要离开吗？</string>
+    <string name="action_discard">放弃更改</string>
 
     <!-- 设置 -->
     <string name="settings_title">设置</string>

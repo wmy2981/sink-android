@@ -163,4 +163,23 @@ class SinkApiFactoryTest {
         assertEquals("sink.example.com", SinkApiFactory.hostOf("https://sink.example.com/"))
         assertEquals("192.168.1.10", SinkApiFactory.hostOf("http://192.168.1.10:8787/"))
     }
+
+    @Test
+    fun `countLinks passes filters and parses integer and string counts`() {
+        server.enqueue(
+            MockResponse().setResponseCode(200).setHeader("Content-Type", "application/json")
+                .setBody("""{"count":"42"}"""),
+        )
+
+        val api = factory.create(server.url("/").toString(), "token")
+        val response = kotlinx.coroutines.runBlocking {
+            api.countLinks(status = "expired", tag = "docs")
+        }
+
+        val request = server.takeRequest()
+        assertEquals("/api/link/count", request.requestUrl?.encodedPath)
+        assertEquals("expired", request.requestUrl?.queryParameter("status"))
+        assertEquals("docs", request.requestUrl?.queryParameter("tag"))
+        assertEquals(42, response.count)
+    }
 }

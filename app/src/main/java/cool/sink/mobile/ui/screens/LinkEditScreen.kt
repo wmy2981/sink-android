@@ -1,6 +1,7 @@
 package cool.sink.mobile.ui.screens
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -79,6 +80,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import cool.sink.mobile.R
 import cool.sink.mobile.data.SinkRepository
 import cool.sink.mobile.ui.asString
+import cool.sink.mobile.ui.components.ConfirmDialog
 import cool.sink.mobile.ui.components.CountryPickerDialog
 import cool.sink.mobile.ui.components.EditorSection
 import cool.sink.mobile.ui.components.EmptyState
@@ -120,6 +122,19 @@ fun LinkEditScreen(
     var deviceExpanded by rememberSaveable { mutableStateOf(false) }
     var geoExpanded by rememberSaveable { mutableStateOf(false) }
     var countryPickerIndex by remember { mutableStateOf<Int?>(null) }
+    var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
+
+    fun requestBack() {
+        if (state.hasUnsavedChanges && !state.saving) {
+            showDiscardDialog = true
+        } else {
+            onBack()
+        }
+    }
+
+    BackHandler(enabled = state.hasUnsavedChanges && !state.saving) {
+        showDiscardDialog = true
+    }
 
     LaunchedEffect(state.saved) {
         if (state.saved) onSaved()
@@ -186,7 +201,7 @@ fun LinkEditScreen(
             TopAppBar(
                 title = { Text(if (state.isEdit) stringResource(R.string.edit_title) else stringResource(R.string.create_title)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = ::requestBack) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.action_back))
                     }
                 },
@@ -757,6 +772,19 @@ fun LinkEditScreen(
             initialUrl = state.url,
             onApply = viewModel::onUrlChange,
             onDismiss = { showUtmDialog = false },
+        )
+    }
+
+    if (showDiscardDialog) {
+        ConfirmDialog(
+            title = stringResource(R.string.dialog_discard_title),
+            message = stringResource(R.string.dialog_discard_message),
+            confirmLabel = stringResource(R.string.action_discard),
+            onConfirm = {
+                showDiscardDialog = false
+                onBack()
+            },
+            onDismiss = { showDiscardDialog = false },
         )
     }
 

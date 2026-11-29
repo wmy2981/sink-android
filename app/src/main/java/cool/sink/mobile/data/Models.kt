@@ -57,6 +57,11 @@ data class TagCount(
     val count: Int = 0,
 )
 
+@Serializable
+data class LinkCountResponse(
+    val count: Int = 0,
+)
+
 /** Usage counters shown on link cards; absent rows mean zero activity. */
 @Serializable
 data class LinkCounters(

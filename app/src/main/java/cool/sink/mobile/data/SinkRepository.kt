@@ -82,6 +82,12 @@ class SinkRepository(
 
     suspend fun tags(): List<TagCount> = wrap { api().tags() }
 
+    suspend fun countLinks(
+        status: String = "active",
+        tag: String? = null,
+        query: String? = null,
+    ): Int = wrap { api().countLinks(status = status, tag = tag, query = query).count }
+
     suspend fun linkCounters(ids: List<String>): List<LinkCounters> {
         if (ids.isEmpty()) return emptyList()
         return wrap { api().linkCounters(ids.joinToString(",")).data.orEmpty() }

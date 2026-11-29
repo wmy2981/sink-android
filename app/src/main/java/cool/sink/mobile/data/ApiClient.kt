@@ -19,12 +19,13 @@ class SinkApiFactory {
     private val json = Json {
         ignoreUnknownKeys = true
         explicitNulls = false
+        isLenient = true
     }
 
     private val baseClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
-        .writeTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(45, TimeUnit.SECONDS)
+        .writeTimeout(45, TimeUnit.SECONDS)
         .build()
 
     private val cache = ConcurrentHashMap<String, SinkApi>()

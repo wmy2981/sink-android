@@ -20,6 +20,9 @@
     <string name="clip_label_short_link">Short link</string>
     <string name="qr_code_title">QR code</string>
     <string name="qr_code_failed">Couldn’t generate the QR code</string>
+    <string name="qr_code_save">Save PNG</string>
+    <string name="qr_code_saved">QR code saved</string>
+    <string name="qr_code_save_failed">Couldn’t save the QR code</string>
     <string name="cd_short_link_qr">Short link QR code</string>
 
     <!-- Connect -->
@@ -153,6 +156,9 @@
     <string name="error_image_read">Couldn’t read the selected image</string>
     <string name="error_ai_failed">AI didn’t return a result. Try again later.</string>
     <string name="error_not_supported">The instance doesn’t support this feature (for example Workers AI or R2 is not enabled)</string>
+    <string name="dialog_discard_title">Discard changes?</string>
+    <string name="dialog_discard_message">You have unsaved changes. Leave without saving?</string>
+    <string name="action_discard">Discard</string>
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>

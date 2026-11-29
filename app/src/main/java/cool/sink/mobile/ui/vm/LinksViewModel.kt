@@ -56,6 +56,7 @@ class LinksViewModel(private val repository: SinkRepository) : ViewModel() {
         val listComplete: Boolean = true,
         val loadMoreFailed: Boolean = false,
         val cursor: String? = null,
+        val totalCount: Int? = null,
         val error: UiText? = null,
         val baseUrl: String = "",
         val host: String = "",
@@ -124,6 +125,7 @@ class LinksViewModel(private val repository: SinkRepository) : ViewModel() {
                 }
                 loadCounters(page.links)
                 loadTags()
+                loadTotalCount(snapshot.status.apiValue, snapshot.selectedTag)
             } catch (error: SinkException) {
                 _state.update {
                     it.copy(loading = false, refreshing = false, error = error.text)
@@ -208,10 +210,12 @@ class LinksViewModel(private val repository: SinkRepository) : ViewModel() {
                         links = state.links.filterNot { it.slug == link.slug },
                         searchResults = state.searchResults?.filterNot { it.slug == link.slug },
                         counters = link.id?.let { id -> state.counters - id } ?: state.counters,
+                        totalCount = state.totalCount?.let { count -> (count - 1).coerceAtLeast(0) },
                     )
                 }
                 _messages.send(UiText(R.string.snackbar_deleted, listOf(link.slug)))
                 loadTags()
+                loadTotalCount(_state.value.status.apiValue, _state.value.selectedTag)
             } catch (error: SinkException) {
                 _messages.send(error.text)
             }
@@ -250,6 +254,18 @@ class LinksViewModel(private val repository: SinkRepository) : ViewModel() {
         viewModelScope.launch {
             runCatching { repository.tags() }
                 .onSuccess { tags -> _state.update { it.copy(tags = tags) } }
+        }
+    }
+
+    private fun loadTotalCount(status: String, tag: String?) {
+        viewModelScope.launch {
+            runCatching { repository.countLinks(status = status, tag = tag) }
+                .onSuccess { count ->
+                    val current = _state.value
+                    if (current.status.apiValue == status && current.selectedTag == tag) {
+                        _state.update { it.copy(totalCount = count) }
+                    }
+                }
         }
     }
 

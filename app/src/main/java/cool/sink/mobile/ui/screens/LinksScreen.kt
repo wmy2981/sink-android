@@ -157,7 +157,11 @@ fun LinksScreen(
     Scaffold(
         topBar = {
             LargeTopAppBar(
-                title = { Text(stringResource(R.string.links_title)) },
+                title = {
+                    val count = state.totalCount
+                    val titleText = stringResource(R.string.links_title)
+                    Text(if (count != null) "$titleText · $count" else titleText)
+                },
                 actions = {
                     IconButton(onClick = onSettings) {
                         Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.cd_settings))
