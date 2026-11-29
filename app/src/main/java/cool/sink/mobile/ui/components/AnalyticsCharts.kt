@@ -95,6 +95,7 @@ import cool.sink.mobile.util.DateRangePreset
 import cool.sink.mobile.util.MetricWithPercent
 import cool.sink.mobile.util.chooseViewUnit
 import cool.sink.mobile.util.computeMetricPercentages
+import cool.sink.mobile.util.datePickerMillis
 import cool.sink.mobile.util.endOfLocalDayEpochSeconds
 import cool.sink.mobile.util.formatBucketLabel
 import cool.sink.mobile.util.formatCompactNumber
@@ -166,8 +167,8 @@ fun DateRangeSelector(
 
     if (showCustomPicker) {
         val rangeState = rememberDateRangePickerState(
-            initialSelectedStartDateMillis = startAt * 1000L,
-            initialSelectedEndDateMillis = endAt * 1000L,
+            initialSelectedStartDateMillis = datePickerMillis(startAt),
+            initialSelectedEndDateMillis = datePickerMillis(endAt),
         )
         DatePickerDialog(
             onDismissRequest = { showCustomPicker = false },

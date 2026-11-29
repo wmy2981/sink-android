@@ -240,4 +240,24 @@
     <string name="metric_browser">Browser</string>
     <string name="metric_browser_type">Browser type</string>
     <string name="metric_unknown">(Direct / Unknown)</string>
+
+    <!-- Realtime -->
+    <string name="nav_realtime">Realtime</string>
+    <string name="realtime_title">Realtime</string>
+    <string name="realtime_pause">Pause updates</string>
+    <string name="realtime_resume">Resume updates</string>
+    <string name="realtime_status_live">Live · 10s</string>
+    <string name="realtime_status_paused">Paused</string>
+    <string name="realtime_status_error">Error</string>
+    <string name="realtime_window_5m">Last 5 min</string>
+    <string name="realtime_window_10m">Last 10 min</string>
+    <string name="realtime_window_30m">Last 30 min</string>
+    <string name="realtime_window_1h">Last 1 hour</string>
+    <string name="realtime_window_6h">Last 6 hours</string>
+    <string name="realtime_window_12h">Last 12 hours</string>
+    <string name="realtime_window_24h">Last 24 hours</string>
+    <string name="realtime_locations_title">Active locations</string>
+    <string name="realtime_events_title">Recent visits</string>
+    <string name="realtime_no_events">No recent traffic</string>
+    <string name="realtime_no_events_hint">Visits in the selected window will appear here automatically.</string>
 </resources>

@@ -81,6 +81,22 @@ interface SinkApi {
         @Query("endAt") endAt: Long? = null,
     ): MetricsResponse
 
+    @GET("api/logs/events")
+    suspend fun realtimeEvents(
+        @Query("limit") limit: Int = 100,
+        @Query("slug") slug: String? = null,
+        @Query("startAt") startAt: Long? = null,
+        @Query("endAt") endAt: Long? = null,
+    ): List<RealtimeLogEvent>
+
+    @GET("api/logs/locations")
+    suspend fun realtimeLocations(
+        @Query("limit") limit: Int = 50,
+        @Query("slug") slug: String? = null,
+        @Query("startAt") startAt: Long? = null,
+        @Query("endAt") endAt: Long? = null,
+    ): RealtimeLocationsResponse
+
     @GET("api/link/query")
     suspend fun queryLink(@Query("slug") slug: String): Link
 

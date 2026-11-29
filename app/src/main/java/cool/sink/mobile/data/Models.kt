@@ -113,6 +113,37 @@ data class MetricsResponse(
 )
 
 @Serializable
+data class RealtimeLogEvent(
+    val id: String = "",
+    val slug: String = "",
+    val url: String = "",
+    val os: String? = null,
+    val browser: String? = null,
+    val country: String? = null,
+    val region: String? = null,
+    val city: String? = null,
+    val referer: String? = null,
+    val deviceType: String? = null,
+    @SerialName("COLO") val colo: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val timestamp: Long = 0L,
+)
+
+@Serializable
+data class RealtimeLocation(
+    val city: String = "",
+    val latitude: Double = 0.0,
+    val longitude: Double = 0.0,
+    val count: Long = 0L,
+)
+
+@Serializable
+data class RealtimeLocationsResponse(
+    val data: List<RealtimeLocation>? = null,
+)
+
+@Serializable
 data class VerifyResponse(
     val name: String = "Sink",
     val url: String = "",

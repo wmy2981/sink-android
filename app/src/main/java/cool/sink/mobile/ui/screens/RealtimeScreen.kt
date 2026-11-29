@@ -1,0 +1,449 @@
+package cool.sink.mobile.ui.screens
+
+import android.text.format.DateUtils
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowDropDown
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.rememberTopAppBarState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import cool.sink.mobile.R
+import cool.sink.mobile.data.RealtimeLocation
+import cool.sink.mobile.data.RealtimeLogEvent
+import cool.sink.mobile.data.SinkRepository
+import cool.sink.mobile.ui.asString
+import cool.sink.mobile.ui.components.CountersRow
+import cool.sink.mobile.ui.components.EmptyState
+import cool.sink.mobile.ui.components.TrendChartCard
+import cool.sink.mobile.ui.components.countryFlag
+import cool.sink.mobile.ui.components.sinkTextFieldColors
+import cool.sink.mobile.ui.vm.RealtimeViewModel
+import cool.sink.mobile.util.RealtimeWindow
+import cool.sink.mobile.util.formatCompactNumber
+import kotlinx.coroutines.delay
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun RealtimeScreen(
+    repository: SinkRepository,
+    onSettings: () -> Unit,
+    onOpenLinkAnalytics: (String) -> Unit,
+    viewModel: RealtimeViewModel = viewModel(factory = RealtimeViewModel.factory(repository)),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+
+    LaunchedEffect(lifecycleOwner, state.paused) {
+        if (state.paused) return@LaunchedEffect
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                delay(10_000L)
+                viewModel.refresh(silent = true)
+            }
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            LargeTopAppBar(
+                title = { Text(stringResource(R.string.realtime_title)) },
+                actions = {
+                    IconButton(onClick = viewModel::togglePaused) {
+                        Icon(
+                            imageVector = if (state.paused) Icons.Outlined.PlayArrow else Icons.Outlined.Pause,
+                            contentDescription = stringResource(
+                                if (state.paused) R.string.realtime_resume else R.string.realtime_pause,
+                            ),
+                        )
+                    }
+                    IconButton(onClick = { viewModel.refresh() }) {
+                        Icon(Icons.Outlined.Refresh, contentDescription = stringResource(R.string.action_retry))
+                    }
+                    IconButton(onClick = onSettings) {
+                        Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.cd_settings))
+                    }
+                },
+                scrollBehavior = scrollBehavior,
+            )
+        },
+    ) { innerPadding ->
+        PullToRefreshBox(
+            isRefreshing = state.refreshing,
+            onRefresh = { viewModel.refresh(fromPull = true) },
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+        ) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .nestedScroll(scrollBehavior.nestedScrollConnection),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                item(key = "controls") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = state.slugFilter,
+                            onValueChange = viewModel::onSlugFilterChange,
+                            modifier = Modifier.fillMaxWidth(),
+                            placeholder = { Text(stringResource(R.string.analytics_slug_filter_placeholder)) },
+                            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                            trailingIcon = {
+                                if (state.slugFilter.isNotEmpty()) {
+                                    IconButton(onClick = { viewModel.onSlugFilterChange("") }) {
+                                        Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.cd_clear_search))
+                                    }
+                                }
+                            },
+                            singleLine = true,
+                            shape = RoundedCornerShape(28.dp),
+                            colors = sinkTextFieldColors(
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                            ),
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RealtimeWindowChip(
+                                selected = state.window,
+                                onSelect = viewModel::selectWindow,
+                            )
+                            RealtimeStatusBadge(
+                                paused = state.paused,
+                                hasError = state.error != null,
+                            )
+                        }
+                    }
+                }
+
+                item(key = "counters") {
+                    CountersRow(
+                        counters = state.counters,
+                        loading = state.loading,
+                        errorText = state.error?.asString(),
+                        onRetry = { viewModel.refresh() },
+                    )
+                }
+
+                item(key = "chart") {
+                    TrendChartCard(
+                        views = state.views,
+                        startAt = state.startAt,
+                        endAt = state.endAt,
+                        loading = state.loading,
+                        errorText = state.error?.asString(),
+                        onRetry = { viewModel.refresh() },
+                        showVisitors = false,
+                        barMode = true,
+                    )
+                }
+
+                if (state.locations.isNotEmpty()) {
+                    item(key = "locations") {
+                        RealtimeLocationsCard(locations = state.locations)
+                    }
+                }
+
+                item(key = "events-header") {
+                    Text(
+                        text = stringResource(R.string.realtime_events_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+
+                when {
+                    state.loading && state.events.isEmpty() -> {
+                        item(key = "events-loading") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 32.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                            }
+                        }
+                    }
+
+                    state.events.isEmpty() -> {
+                        item(key = "events-empty") {
+                            EmptyState(
+                                icon = Icons.Outlined.Public,
+                                title = stringResource(R.string.realtime_no_events),
+                                subtitle = stringResource(R.string.realtime_no_events_hint),
+                            )
+                        }
+                    }
+
+                    else -> {
+                        items(
+                            items = state.events,
+                            key = { it.id.ifBlank { "${it.slug}:${it.timestamp}:${it.city}" } },
+                        ) { event ->
+                            RealtimeEventCard(
+                                event = event,
+                                onClickSlug = {
+                                    if (event.slug.isNotBlank()) onOpenLinkAnalytics(event.slug)
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RealtimeWindowChip(
+    selected: RealtimeWindow,
+    onSelect: (RealtimeWindow) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        FilterChip(
+            selected = true,
+            onClick = { expanded = true },
+            label = { Text(stringResource(realtimeWindowLabelRes(selected))) },
+            leadingIcon = { Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            trailingIcon = { Icon(Icons.Outlined.ArrowDropDown, contentDescription = null) },
+        )
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            RealtimeWindow.entries.forEach { window ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(realtimeWindowLabelRes(window))) },
+                    onClick = {
+                        expanded = false
+                        onSelect(window)
+                    },
+                    leadingIcon = {
+                        if (window == selected) {
+                            Icon(Icons.Outlined.Check, contentDescription = null)
+                        } else {
+                            Spacer(Modifier.width(24.dp))
+                        }
+                    },
+                )
+            }
+        }
+    }
+}
+
+private fun realtimeWindowLabelRes(window: RealtimeWindow): Int = when (window) {
+    RealtimeWindow.LAST_5M -> R.string.realtime_window_5m
+    RealtimeWindow.LAST_10M -> R.string.realtime_window_10m
+    RealtimeWindow.LAST_30M -> R.string.realtime_window_30m
+    RealtimeWindow.LAST_1H -> R.string.realtime_window_1h
+    RealtimeWindow.LAST_6H -> R.string.realtime_window_6h
+    RealtimeWindow.LAST_12H -> R.string.realtime_window_12h
+    RealtimeWindow.LAST_24H -> R.string.realtime_window_24h
+    RealtimeWindow.TODAY -> R.string.date_preset_today
+}
+
+@Composable
+private fun RealtimeStatusBadge(paused: Boolean, hasError: Boolean) {
+    val dotColor = when {
+        hasError -> MaterialTheme.colorScheme.error
+        paused -> MaterialTheme.colorScheme.outline
+        else -> MaterialTheme.colorScheme.primary
+    }
+    val label = stringResource(
+        when {
+            hasError -> R.string.realtime_status_error
+            paused -> R.string.realtime_status_paused
+            else -> R.string.realtime_status_live
+        },
+    )
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(dotColor))
+            Text(label, style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+
+@Composable
+private fun RealtimeLocationsCard(locations: List<RealtimeLocation>) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        shape = MaterialTheme.shapes.extraLarge,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                text = stringResource(R.string.realtime_locations_title),
+                style = MaterialTheme.typography.titleSmall,
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                locations.take(10).forEach { loc ->
+                    val name = loc.city.ifBlank { "${loc.latitude}, ${loc.longitude}" }
+                    AssistChip(
+                        onClick = {},
+                        label = {
+                            Text(
+                                text = "$name · ${formatCompactNumber(loc.count)}",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RealtimeEventCard(
+    event: RealtimeLogEvent,
+    onClickSlug: () -> Unit,
+) {
+    val flag = remember(event.country) {
+        event.country?.takeIf { it.isNotBlank() }?.let { countryFlag(it) } ?: "🌐"
+    }
+    val details = remember(event) {
+        listOfNotNull(
+            event.os?.takeIf { it.isNotBlank() },
+            event.browser?.takeIf { it.isNotBlank() },
+            event.city?.takeIf { it.isNotBlank() },
+            event.colo?.takeIf { it.isNotBlank() },
+        ).joinToString(" · ")
+    }
+    val relativeTime = remember(event.timestamp) {
+        if (event.timestamp > 0L) {
+            DateUtils.getRelativeTimeSpanString(
+                event.timestamp * 1000L,
+                System.currentTimeMillis(),
+                DateUtils.SECOND_IN_MILLIS,
+            ).toString()
+        } else {
+            ""
+        }
+    }
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClickSlug),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(text = flag, style = MaterialTheme.typography.headlineSmall)
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = event.slug.ifBlank { "-" },
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                    )
+                    if (relativeTime.isNotEmpty()) {
+                        Text(
+                            text = relativeTime,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                if (details.isNotEmpty()) {
+                    Text(
+                        text = details,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}

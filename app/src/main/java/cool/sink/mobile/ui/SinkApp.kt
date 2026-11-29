@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Analytics
+import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +44,7 @@ import cool.sink.mobile.ui.screens.AnalyticsScreen
 import cool.sink.mobile.ui.screens.ConnectScreen
 import cool.sink.mobile.ui.screens.LinkEditScreen
 import cool.sink.mobile.ui.screens.LinksScreen
+import cool.sink.mobile.ui.screens.RealtimeScreen
 import cool.sink.mobile.ui.screens.SettingsScreen
 import cool.sink.mobile.ui.theme.SinkTheme
 
@@ -50,6 +52,7 @@ private object Routes {
     const val CONNECT = "connect"
     const val LINKS = "links"
     const val ANALYTICS = "analytics"
+    const val REALTIME = "realtime"
     const val LINK_ANALYTICS = "analytics/link?slug={slug}"
     const val EDIT = "edit?slug={slug}"
     const val SETTINGS = "settings"
@@ -76,7 +79,7 @@ fun SinkApp(container: AppContainer) {
             }
             val backStackEntry by navController.currentBackStackEntryAsState()
             val currentRoute = backStackEntry?.destination?.route
-            val topLevelRoutes = setOf(Routes.LINKS, Routes.ANALYTICS)
+            val topLevelRoutes = setOf(Routes.LINKS, Routes.ANALYTICS, Routes.REALTIME)
             val showBottomBar = currentRoute in topLevelRoutes
 
             Scaffold(
@@ -111,6 +114,20 @@ fun SinkApp(container: AppContainer) {
                                 },
                                 icon = { Icon(Icons.Outlined.Analytics, contentDescription = null) },
                                 label = { Text(stringResource(R.string.nav_analytics)) },
+                            )
+                            NavigationBarItem(
+                                selected = backStackEntry?.destination?.hierarchy?.any { it.route == Routes.REALTIME } == true,
+                                onClick = {
+                                    navController.navigate(Routes.REALTIME) {
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                },
+                                icon = { Icon(Icons.Outlined.Bolt, contentDescription = null) },
+                                label = { Text(stringResource(R.string.nav_realtime)) },
                             )
                         }
                     }
@@ -179,6 +196,16 @@ fun SinkApp(container: AppContainer) {
 
                     composable(Routes.ANALYTICS) {
                         AnalyticsScreen(
+                            repository = container.repository,
+                            onSettings = { navController.navigate(Routes.SETTINGS) },
+                            onOpenLinkAnalytics = { slug ->
+                                navController.navigate("analytics/link?slug=${Uri.encode(slug)}")
+                            },
+                        )
+                    }
+
+                    composable(Routes.REALTIME) {
+                        RealtimeScreen(
                             repository = container.repository,
                             onSettings = { navController.navigate(Routes.SETTINGS) },
                             onOpenLinkAnalytics = { slug ->

@@ -224,4 +224,30 @@ class SinkApiFactoryTest {
             assertEquals(33L, m.count)
         }
     }
+
+    @Test
+    fun `realtime events and locations parse COLO and coordinates`() {
+        server.enqueue(
+            MockResponse().setResponseCode(200).setHeader("Content-Type", "application/json")
+                .setBody(
+                    """[{"id":"ev1","slug":"demo","os":"Android","browser":"Chrome","country":"CN","city":"Shanghai","COLO":"HKG","latitude":"31.23","longitude":"121.47","timestamp":"1700000000"}]""",
+                ),
+        )
+        server.enqueue(
+            MockResponse().setResponseCode(200).setHeader("Content-Type", "application/json")
+                .setBody("""{"data":[{"city":"Shanghai","latitude":31.23,"longitude":121.47,"count":"9"}]}"""),
+        )
+
+        val api = factory.create(server.url("/").toString(), "token")
+        kotlinx.coroutines.runBlocking {
+            val ev = api.realtimeEvents(limit = 50, slug = "demo").single()
+            assertEquals("ev1", ev.id)
+            assertEquals("HKG", ev.colo)
+            assertEquals(1700000000L, ev.timestamp)
+
+            val loc = api.realtimeLocations().data.orEmpty().single()
+            assertEquals("Shanghai", loc.city)
+            assertEquals(9L, loc.count)
+        }
+    }
 }

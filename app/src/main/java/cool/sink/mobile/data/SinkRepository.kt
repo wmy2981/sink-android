@@ -155,6 +155,24 @@ class SinkRepository(
         ).data.orEmpty()
     }
 
+    suspend fun realtimeEvents(
+        limit: Int = 100,
+        slug: String? = null,
+        startAt: Long? = null,
+        endAt: Long? = null,
+    ): List<RealtimeLogEvent> = wrap {
+        api().realtimeEvents(limit = limit, slug = slug, startAt = startAt, endAt = endAt)
+    }
+
+    suspend fun realtimeLocations(
+        limit: Int = 50,
+        slug: String? = null,
+        startAt: Long? = null,
+        endAt: Long? = null,
+    ): List<RealtimeLocation> = wrap {
+        api().realtimeLocations(limit = limit, slug = slug, startAt = startAt, endAt = endAt).data.orEmpty()
+    }
+
     suspend fun link(slug: String): Link = wrap { api().queryLink(slug) }
 
     suspend fun createLink(payload: CreateLinkPayload): Link = wrap { api().createLink(payload).link }
