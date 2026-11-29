@@ -14,6 +14,7 @@ import cool.sink.mobile.data.SinkApiFactory
 import cool.sink.mobile.data.SinkException
 import cool.sink.mobile.data.SinkRepository
 import cool.sink.mobile.data.TagCount
+import cool.sink.mobile.data.TagMatchMode
 import cool.sink.mobile.util.UiText
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -50,7 +51,8 @@ class LinksViewModel(private val repository: SinkRepository) : ViewModel() {
         val query: String = "",
         val sort: SortOption = SortOption.NEWEST,
         val status: StatusFilter = StatusFilter.ACTIVE,
-        val selectedTag: String? = null,
+        val selectedTags: Set<String> = emptySet(),
+        val tagMatchMode: TagMatchMode = TagMatchMode.ALL,
         val tags: List<TagCount> = emptyList(),
         val counters: Map<String, LinkCounters> = emptyMap(),
         val listComplete: Boolean = true,
@@ -106,26 +108,52 @@ class LinksViewModel(private val repository: SinkRepository) : ViewModel() {
                 )
             }
             try {
-                val page = repository.listLinks(
-                    sort = snapshot.sort.apiValue,
-                    status = snapshot.status.apiValue,
-                    tag = snapshot.selectedTag,
-                )
-                _state.update {
-                    it.copy(
-                        loading = false,
-                        refreshing = false,
-                        loadingMore = false,
-                        links = page.links,
-                        cursor = page.cursor,
-                        listComplete = page.listComplete,
-                        loadMoreFailed = false,
-                        searchResults = null,
+                if (snapshot.selectedTags.size <= 1) {
+                    val singleTag = snapshot.selectedTags.firstOrNull()
+                    val page = repository.listLinks(
+                        sort = snapshot.sort.apiValue,
+                        status = snapshot.status.apiValue,
+                        tag = singleTag,
                     )
+                    _state.update {
+                        it.copy(
+                            loading = false,
+                            refreshing = false,
+                            loadingMore = false,
+                            links = page.links,
+                            cursor = page.cursor,
+                            listComplete = page.listComplete,
+                            loadMoreFailed = false,
+                            searchResults = null,
+                        )
+                    }
+                    loadCounters(page.links)
+                    loadTags()
+                    loadTotalCount(snapshot.status.apiValue, singleTag)
+                } else {
+                    val filtered = repository.listLinksByTags(
+                        tags = snapshot.selectedTags,
+                        matchMode = snapshot.tagMatchMode,
+                        sort = snapshot.sort.apiValue,
+                        status = snapshot.status.apiValue,
+                        tagCounts = snapshot.tags,
+                    )
+                    _state.update {
+                        it.copy(
+                            loading = false,
+                            refreshing = false,
+                            loadingMore = false,
+                            links = filtered,
+                            cursor = null,
+                            listComplete = true,
+                            loadMoreFailed = false,
+                            searchResults = null,
+                            totalCount = filtered.size,
+                        )
+                    }
+                    loadCounters(filtered.take(30))
+                    loadTags()
                 }
-                loadCounters(page.links)
-                loadTags()
-                loadTotalCount(snapshot.status.apiValue, snapshot.selectedTag)
             } catch (error: SinkException) {
                 _state.update {
                     it.copy(loading = false, refreshing = false, error = error.text)
@@ -150,7 +178,7 @@ class LinksViewModel(private val repository: SinkRepository) : ViewModel() {
                     cursor = cursor,
                     sort = snapshot.sort.apiValue,
                     status = snapshot.status.apiValue,
-                    tag = snapshot.selectedTag,
+                    tag = snapshot.selectedTags.firstOrNull(),
                 )
                 _state.update {
                     it.copy(
@@ -196,8 +224,18 @@ class LinksViewModel(private val repository: SinkRepository) : ViewModel() {
         refresh()
     }
 
-    fun onTagChange(tag: String?) {
-        _state.update { it.copy(selectedTag = tag) }
+    fun onTagsFilterChange(tags: Set<String>, matchMode: TagMatchMode) {
+        _state.update { it.copy(selectedTags = tags, tagMatchMode = matchMode) }
+        refresh()
+    }
+
+    fun removeSelectedTag(tag: String) {
+        _state.update { it.copy(selectedTags = it.selectedTags - tag) }
+        refresh()
+    }
+
+    fun clearSelectedTags() {
+        _state.update { it.copy(selectedTags = emptySet()) }
         refresh()
     }
 
@@ -215,7 +253,9 @@ class LinksViewModel(private val repository: SinkRepository) : ViewModel() {
                 }
                 _messages.send(UiText(R.string.snackbar_deleted, listOf(link.slug)))
                 loadTags()
-                loadTotalCount(_state.value.status.apiValue, _state.value.selectedTag)
+                if (_state.value.selectedTags.size <= 1) {
+                    loadTotalCount(_state.value.status.apiValue, _state.value.selectedTags.firstOrNull())
+                }
             } catch (error: SinkException) {
                 _messages.send(error.text)
             }
@@ -262,7 +302,10 @@ class LinksViewModel(private val repository: SinkRepository) : ViewModel() {
             runCatching { repository.countLinks(status = status, tag = tag) }
                 .onSuccess { count ->
                     val current = _state.value
-                    if (current.status.apiValue == status && current.selectedTag == tag) {
+                    if (current.status.apiValue == status &&
+                        current.selectedTags.size <= 1 &&
+                        current.selectedTags.firstOrNull() == tag
+                    ) {
                         _state.update { it.copy(totalCount = count) }
                     }
                 }

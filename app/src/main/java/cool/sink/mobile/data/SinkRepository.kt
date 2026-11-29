@@ -40,6 +40,59 @@ class SinkRepository(
         api().listLinks(limit = limit, cursor = cursor, sort = sort, tag = tag, status = status)
     }
 
+    /**
+     * Sink's `/api/link/list` accepts a single `tag` parameter. For multi-tag queries, fetch
+     * bounded pages using the narrowest tag (ALL) or each selected tag (ANY) and aggregate locally.
+     */
+    suspend fun listLinksByTags(
+        tags: Set<String>,
+        matchMode: TagMatchMode,
+        sort: String = "newest",
+        status: String = "active",
+        tagCounts: List<TagCount> = emptyList(),
+    ): List<Link> {
+        if (tags.isEmpty()) return emptyList()
+        if (tags.size == 1) {
+            return collectTagPages(tag = tags.first(), sort = sort, status = status)
+        }
+        return when (matchMode) {
+            TagMatchMode.ALL -> {
+                val countMap = tagCounts.associate { it.name to it.count }
+                val pivotTag = tags.minByOrNull { countMap[it] ?: Int.MAX_VALUE } ?: tags.first()
+                val candidates = collectTagPages(tag = pivotTag, sort = sort, status = status)
+                filterAndSortLinksByTags(candidates, tags, TagMatchMode.ALL, sort)
+            }
+            TagMatchMode.ANY -> {
+                val merged = LinkedHashMap<String, Link>()
+                for (tag in tags) {
+                    val items = collectTagPages(tag = tag, sort = sort, status = status)
+                    items.forEach { link -> merged.putIfAbsent(link.slug, link) }
+                }
+                filterAndSortLinksByTags(merged.values.toList(), tags, TagMatchMode.ANY, sort)
+            }
+        }
+    }
+
+    private suspend fun collectTagPages(
+        tag: String,
+        sort: String,
+        status: String,
+    ): List<Link> {
+        val all = mutableListOf<Link>()
+        var cursor: String? = null
+        var pages = 0
+        while (pages < 10) {
+            val page = wrap {
+                api().listLinks(limit = 1000, cursor = cursor, sort = sort, tag = tag, status = status)
+            }
+            all += page.links
+            pages++
+            if (page.listComplete || page.cursor.isNullOrBlank()) break
+            cursor = page.cursor
+        }
+        return all
+    }
+
     suspend fun searchLinks(query: String): List<SearchItem> {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return emptyList()

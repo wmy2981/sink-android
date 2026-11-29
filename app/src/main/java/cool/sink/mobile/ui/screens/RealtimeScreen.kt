@@ -76,6 +76,7 @@ import cool.sink.mobile.data.SinkRepository
 import cool.sink.mobile.ui.asString
 import cool.sink.mobile.ui.components.CountersRow
 import cool.sink.mobile.ui.components.EmptyState
+import cool.sink.mobile.ui.components.SlugFilterRow
 import cool.sink.mobile.ui.components.TrendChartCard
 import cool.sink.mobile.ui.components.countryFlag
 import cool.sink.mobile.ui.components.sinkTextFieldColors
@@ -146,24 +147,10 @@ fun RealtimeScreen(
             ) {
                 item(key = "controls") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = state.slugFilter,
-                            onValueChange = viewModel::onSlugFilterChange,
-                            modifier = Modifier.fillMaxWidth(),
-                            placeholder = { Text(stringResource(R.string.analytics_slug_filter_placeholder)) },
-                            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                            trailingIcon = {
-                                if (state.slugFilter.isNotEmpty()) {
-                                    IconButton(onClick = { viewModel.onSlugFilterChange("") }) {
-                                        Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.cd_clear_search))
-                                    }
-                                }
-                            },
-                            singleLine = true,
-                            shape = RoundedCornerShape(28.dp),
-                            colors = sinkTextFieldColors(
-                                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                            ),
+                        SlugFilterRow(
+                            repository = repository,
+                            selectedSlugs = state.selectedSlugs,
+                            onSlugsChange = viewModel::onSelectedSlugsChange,
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),

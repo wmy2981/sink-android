@@ -67,6 +67,7 @@ import cool.sink.mobile.ui.components.EmptyState
 import cool.sink.mobile.ui.components.LinkFavicon
 import cool.sink.mobile.ui.components.MetricGroupCard
 import cool.sink.mobile.ui.components.QrCodeDialog
+import cool.sink.mobile.ui.components.SlugFilterRow
 import cool.sink.mobile.ui.components.TrendChartCard
 import cool.sink.mobile.ui.components.WeeklyHeatmapCard
 import cool.sink.mobile.ui.components.sinkTextFieldColors
@@ -200,24 +201,10 @@ fun AnalyticsScreen(
                 item(key = "controls") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (!state.isLinkDetail) {
-                            OutlinedTextField(
-                                value = state.slugFilter,
-                                onValueChange = viewModel::onSlugFilterChange,
-                                modifier = Modifier.fillMaxWidth(),
-                                placeholder = { Text(stringResource(R.string.analytics_slug_filter_placeholder)) },
-                                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                                trailingIcon = {
-                                    if (state.slugFilter.isNotEmpty()) {
-                                        IconButton(onClick = { viewModel.onSlugFilterChange("") }) {
-                                            Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.cd_clear_search))
-                                        }
-                                    }
-                                },
-                                singleLine = true,
-                                shape = RoundedCornerShape(28.dp),
-                                colors = sinkTextFieldColors(
-                                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                                ),
+                            SlugFilterRow(
+                                repository = repository,
+                                selectedSlugs = state.selectedSlugs,
+                                onSlugsChange = viewModel::onSelectedSlugsChange,
                             )
                         }
                         Row(

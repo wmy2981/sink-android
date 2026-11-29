@@ -1,6 +1,8 @@
 package cool.sink.mobile
 
 import cool.sink.mobile.data.Link
+import cool.sink.mobile.data.TagMatchMode
+import cool.sink.mobile.data.filterAndSortLinksByTags
 import cool.sink.mobile.data.matchesQuery
 import cool.sink.mobile.util.UtmValues
 import cool.sink.mobile.util.applyUtmValues
@@ -146,5 +148,19 @@ class FormatsTest {
         assertTrue(isMaskedLinkPassword("__SINK_MASKED__•••abc"))
         assertFalse(isMaskedLinkPassword("plain-password"))
         assertFalse(isMaskedLinkPassword(null))
+    }
+
+    @Test
+    fun `multi-tag filter supports ALL and ANY modes with sorting`() {
+        val links = listOf(
+            Link(slug = "b", url = "https://b.example", tags = listOf("work", "docs"), createdAt = 200),
+            Link(slug = "a", url = "https://a.example", tags = listOf("work"), createdAt = 300),
+            Link(slug = "c", url = "https://c.example", tags = listOf("docs", "work"), createdAt = 100),
+        )
+        val allMode = filterAndSortLinksByTags(links, setOf("work", "docs"), TagMatchMode.ALL, "az")
+        assertEquals(listOf("b", "c"), allMode.map { it.slug })
+
+        val anyMode = filterAndSortLinksByTags(links, setOf("work", "docs"), TagMatchMode.ANY, "newest")
+        assertEquals(listOf("a", "b", "c"), anyMode.map { it.slug })
     }
 }

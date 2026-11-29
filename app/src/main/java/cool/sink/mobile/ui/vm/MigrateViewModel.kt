@@ -62,7 +62,7 @@ class MigrateViewModel(private val repository: SinkRepository) : ViewModel() {
         val accessPreset: DateRangePreset? = DateRangePreset.LAST_7D,
         val accessStartAt: Long = 0L,
         val accessEndAt: Long = 0L,
-        val accessSlugFilter: String = "",
+        val accessSelectedSlugs: List<String> = emptyList(),
         val exportingAccess: Boolean = false,
         val pendingAccessCsv: PendingSaveFile? = null,
         val backingUp: Boolean = false,
@@ -272,8 +272,10 @@ class MigrateViewModel(private val repository: SinkRepository) : ViewModel() {
         _state.update { it.copy(accessPreset = null, accessStartAt = startAt, accessEndAt = endAt) }
     }
 
-    fun onAccessSlugFilterChange(value: String) {
-        _state.update { it.copy(accessSlugFilter = value) }
+    fun onAccessSlugsChange(slugs: List<String>) {
+        _state.update {
+            it.copy(accessSelectedSlugs = slugs.map { s -> s.trim() }.filter { s -> s.isNotEmpty() }.distinct())
+        }
     }
 
     fun exportAccessLogs() {
@@ -285,7 +287,7 @@ class MigrateViewModel(private val repository: SinkRepository) : ViewModel() {
                 val csv = repository.exportAccessStats(
                     startAt = snapshot.accessStartAt,
                     endAt = snapshot.accessEndAt,
-                    slug = snapshot.accessSlugFilter.trim().ifEmpty { null },
+                    slug = snapshot.accessSelectedSlugs.takeIf { it.isNotEmpty() }?.joinToString(","),
                 )
                 val file = PendingSaveFile(
                     filename = createExportFilename("sink-access", "csv"),

@@ -73,6 +73,7 @@ import cool.sink.mobile.ui.asString
 import cool.sink.mobile.ui.components.ConfirmDialog
 import cool.sink.mobile.ui.components.DateRangeSelector
 import cool.sink.mobile.ui.components.InfoRow
+import cool.sink.mobile.ui.components.SlugFilterRow
 import cool.sink.mobile.ui.components.sinkTextFieldColors
 import cool.sink.mobile.ui.vm.ExportStatus
 import cool.sink.mobile.ui.vm.MigrateViewModel
@@ -359,22 +360,10 @@ fun MigrateScreen(
                         onSelectPreset = viewModel::selectAccessPreset,
                         onSelectCustomRange = viewModel::selectAccessCustomRange,
                     )
-                    OutlinedTextField(
-                        value = state.accessSlugFilter,
-                        onValueChange = viewModel::onAccessSlugFilterChange,
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text(stringResource(R.string.migrate_access_slug_label)) },
-                        placeholder = { Text(stringResource(R.string.analytics_slug_filter_placeholder)) },
-                        trailingIcon = {
-                            if (state.accessSlugFilter.isNotEmpty()) {
-                                IconButton(onClick = { viewModel.onAccessSlugFilterChange("") }) {
-                                    Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.cd_clear_search))
-                                }
-                            }
-                        },
-                        singleLine = true,
-                        shape = MaterialTheme.shapes.large,
-                        colors = sinkTextFieldColors(),
+                    SlugFilterRow(
+                        repository = repository,
+                        selectedSlugs = state.accessSelectedSlugs,
+                        onSlugsChange = viewModel::onAccessSlugsChange,
                     )
                     Button(
                         onClick = viewModel::exportAccessLogs,

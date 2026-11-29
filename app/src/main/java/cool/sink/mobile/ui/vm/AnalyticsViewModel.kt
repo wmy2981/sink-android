@@ -81,7 +81,7 @@ class AnalyticsViewModel(
         val preset: DateRangePreset? = DateRangePreset.LAST_7D,
         val startAt: Long = 0L,
         val endAt: Long = 0L,
-        val slugFilter: String = "",
+        val selectedSlugs: List<String> = emptyList(),
         val viewMode: AnalyticsViewMode = AnalyticsViewMode.TREND,
         val heatmapMetric: HeatmapMetric = HeatmapMetric.VISITS,
         val loadingLink: Boolean = false,
@@ -120,7 +120,6 @@ class AnalyticsViewModel(
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     private var loadJob: Job? = null
-    private var filterDebounceJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -166,15 +165,18 @@ class AnalyticsViewModel(
         refreshAll()
     }
 
-    fun onSlugFilterChange(value: String) {
+    fun onSelectedSlugsChange(slugs: List<String>) {
         if (_state.value.isLinkDetail) return
-        _state.update { it.copy(slugFilter = value) }
-        filterDebounceJob?.cancel()
-        filterDebounceJob = viewModelScope.launch {
-            delay(500)
-            _state.update { it.copy(metricsCache = emptyMap(), metricErrors = emptyMap()) }
-            refreshAll()
+        val normalized = slugs.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        if (normalized == _state.value.selectedSlugs) return
+        _state.update {
+            it.copy(
+                selectedSlugs = normalized,
+                metricsCache = emptyMap(),
+                metricErrors = emptyMap(),
+            )
         }
+        refreshAll()
     }
 
     fun selectViewMode(mode: AnalyticsViewMode) {
@@ -249,7 +251,7 @@ class AnalyticsViewModel(
                 )
             }
             val linkId = snapshot.link?.id
-            val slugQuery = if (snapshot.isLinkDetail) null else snapshot.slugFilter.trim().ifEmpty { null }
+            val slugQuery = if (snapshot.isLinkDetail) null else snapshot.selectedSlugs.takeIf { it.isNotEmpty() }?.joinToString(",")
             val tz = ZoneId.systemDefault().id
 
             coroutineScope {
@@ -289,7 +291,7 @@ class AnalyticsViewModel(
         viewModelScope.launch {
             _state.update { it.copy(loadingChart = true, chartError = null) }
             val linkId = snapshot.link?.id
-            val slugQuery = if (snapshot.isLinkDetail) null else snapshot.slugFilter.trim().ifEmpty { null }
+            val slugQuery = if (snapshot.isLinkDetail) null else snapshot.selectedSlugs.takeIf { it.isNotEmpty() }?.joinToString(",")
             loadChartSuspend(snapshot, linkId, slugQuery, ZoneId.systemDefault().id)
         }
     }
@@ -338,7 +340,7 @@ class AnalyticsViewModel(
                 )
             }
             val linkId = snapshot.link?.id
-            val slugQuery = if (snapshot.isLinkDetail) null else snapshot.slugFilter.trim().ifEmpty { null }
+            val slugQuery = if (snapshot.isLinkDetail) null else snapshot.selectedSlugs.takeIf { it.isNotEmpty() }?.joinToString(",")
             loadSingleMetricSuspend(dimension, snapshot, linkId, slugQuery)
         }
     }

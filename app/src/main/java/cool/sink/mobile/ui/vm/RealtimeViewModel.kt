@@ -32,7 +32,7 @@ class RealtimeViewModel(private val repository: SinkRepository) : ViewModel() {
         val window: RealtimeWindow = RealtimeWindow.LAST_1H,
         val startAt: Long = 0L,
         val endAt: Long = 0L,
-        val slugFilter: String = "",
+        val selectedSlugs: List<String> = emptyList(),
         val paused: Boolean = false,
         val loading: Boolean = true,
         val refreshing: Boolean = false,
@@ -56,7 +56,6 @@ class RealtimeViewModel(private val repository: SinkRepository) : ViewModel() {
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     private var refreshJob: Job? = null
-    private var filterDebounceJob: Job? = null
 
     init {
         refresh()
@@ -68,13 +67,11 @@ class RealtimeViewModel(private val repository: SinkRepository) : ViewModel() {
         refresh()
     }
 
-    fun onSlugFilterChange(value: String) {
-        _state.update { it.copy(slugFilter = value) }
-        filterDebounceJob?.cancel()
-        filterDebounceJob = viewModelScope.launch {
-            delay(450)
-            refresh()
-        }
+    fun onSelectedSlugsChange(slugs: List<String>) {
+        val normalized = slugs.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        if (normalized == _state.value.selectedSlugs) return
+        _state.update { it.copy(selectedSlugs = normalized, events = emptyList()) }
+        refresh()
     }
 
     fun togglePaused() {
@@ -99,7 +96,7 @@ class RealtimeViewModel(private val repository: SinkRepository) : ViewModel() {
                     eventsError = if (silent) it.eventsError else null,
                 )
             }
-            val slugQuery = snapshot.slugFilter.trim().ifEmpty { null }
+            val slugQuery = snapshot.selectedSlugs.takeIf { it.isNotEmpty() }?.joinToString(",")
             val tz = ZoneId.systemDefault().id
             val unit = chooseViewUnit(start, end)
             coroutineScope {
@@ -167,7 +164,7 @@ class RealtimeViewModel(private val repository: SinkRepository) : ViewModel() {
                 }
 
                 _state.update { current ->
-                    val currentSlug = current.slugFilter.trim().ifEmpty { null }
+                    val currentSlug = current.selectedSlugs.takeIf { it.isNotEmpty() }?.joinToString(",")
                     current.copy(
                         loading = false,
                         refreshing = false,

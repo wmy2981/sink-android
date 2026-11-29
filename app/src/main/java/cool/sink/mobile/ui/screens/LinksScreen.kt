@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -50,6 +51,7 @@ import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -59,6 +61,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -66,6 +69,9 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -99,6 +105,8 @@ import cool.sink.mobile.data.Link
 import cool.sink.mobile.data.LinkCounters
 import cool.sink.mobile.data.SearchItem
 import cool.sink.mobile.data.SinkRepository
+import cool.sink.mobile.data.TagCount
+import cool.sink.mobile.data.TagMatchMode
 import cool.sink.mobile.ui.asString
 import cool.sink.mobile.ui.buildShortUrl
 import cool.sink.mobile.ui.components.ConfirmDialog
@@ -140,6 +148,7 @@ fun LinksScreen(
     var selectedLink by remember { mutableStateOf<Link?>(null) }
     var pendingDelete by remember { mutableStateOf<Link?>(null) }
     var qrUrl by remember { mutableStateOf<String?>(null) }
+    var showTagPicker by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.messages.collect { message -> snackbarHostState.showSnackbar(message.resolve(context)) }
@@ -231,16 +240,60 @@ fun LinksScreen(
                         selectedOption = state.status,
                         onSelect = viewModel::onStatusChange,
                     )
-                    if (state.tags.isNotEmpty()) {
-                        val tagOptions = listOf<Pair<String?, String>>(null to stringResource(R.string.filter_all_tags)) +
-                            state.tags.map { it.name to "${it.name} · ${it.count}" }
-                        ChipDropdown(
-                            label = state.selectedTag ?: stringResource(R.string.filter_tag),
-                            icon = Icons.AutoMirrored.Outlined.Label,
-                            options = tagOptions,
-                            selectedOption = state.selectedTag,
-                            onSelect = viewModel::onTagChange,
+                    if (state.tags.isNotEmpty() || state.selectedTags.isNotEmpty()) {
+                        FilterChip(
+                            selected = state.selectedTags.isNotEmpty(),
+                            onClick = { showTagPicker = true },
+                            label = {
+                                Text(
+                                    when {
+                                        state.selectedTags.isEmpty() -> stringResource(R.string.filter_tag)
+                                        state.selectedTags.size == 1 -> state.selectedTags.first()
+                                        else -> stringResource(R.string.filter_tags_count, state.selectedTags.size)
+                                    },
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.AutoMirrored.Outlined.Label,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            },
+                            trailingIcon = {
+                                Icon(Icons.Outlined.ArrowDropDown, contentDescription = null)
+                            },
                         )
+                    }
+                }
+                if (state.selectedTags.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        state.selectedTags.forEach { tag ->
+                            InputChip(
+                                selected = true,
+                                onClick = { viewModel.removeSelectedTag(tag) },
+                                label = { Text(tag, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                trailingIcon = {
+                                    Icon(
+                                        Icons.Outlined.Close,
+                                        contentDescription = stringResource(R.string.action_remove),
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                },
+                            )
+                        }
+                        if (state.selectedTags.size >= 2) {
+                            TextButton(onClick = viewModel::clearSelectedTags) {
+                                Text(stringResource(R.string.action_clear))
+                            }
+                        }
                     }
                 }
             }
@@ -289,6 +342,15 @@ fun LinksScreen(
                                         item = item,
                                         host = state.host,
                                         onClick = { onEdit(item.slug) },
+                                        onCopy = {
+                                            copyToClipboard(
+                                                context,
+                                                context.getString(R.string.clip_label_short_link),
+                                                buildShortUrl(state.baseUrl, item.slug),
+                                            )
+                                            scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.snackbar_copied)) }
+                                        },
+                                        onAnalytics = { onAnalytics(item.slug) },
                                     )
                                 }
                             }
@@ -410,6 +472,19 @@ fun LinksScreen(
 
     qrUrl?.let { url ->
         QrCodeDialog(text = url, onDismiss = { qrUrl = null })
+    }
+
+    if (showTagPicker) {
+        TagPickerSheet(
+            tags = state.tags,
+            initialSelected = state.selectedTags,
+            initialMatchMode = state.tagMatchMode,
+            onApply = { selected, mode ->
+                showTagPicker = false
+                viewModel.onTagsFilterChange(selected, mode)
+            },
+            onDismiss = { showTagPicker = false },
+        )
     }
 }
 
@@ -750,7 +825,13 @@ private fun StatBadge(icon: ImageVector, value: Long, label: String) {
 }
 
 @Composable
-private fun SearchResultRow(item: SearchItem, host: String, onClick: () -> Unit) {
+private fun SearchResultRow(
+    item: SearchItem,
+    host: String,
+    onClick: () -> Unit,
+    onCopy: () -> Unit,
+    onAnalytics: () -> Unit,
+) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -758,22 +839,193 @@ private fun SearchResultRow(item: SearchItem, host: String, onClick: () -> Unit)
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
-        Column(Modifier.padding(16.dp)) {
-            Text(
-                text = "$host/${item.slug}",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+        Row(
+            modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 6.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "$host/${item.slug}",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = decodeUrlForDisplay(item.url),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            IconButton(onClick = onCopy) {
+                Icon(
+                    imageVector = Icons.Outlined.ContentCopy,
+                    contentDescription = stringResource(R.string.menu_copy_link),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            IconButton(onClick = onAnalytics) {
+                Icon(
+                    imageVector = Icons.Outlined.Analytics,
+                    contentDescription = stringResource(R.string.action_analytics),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TagPickerSheet(
+    tags: List<TagCount>,
+    initialSelected: Set<String>,
+    initialMatchMode: TagMatchMode,
+    onApply: (Set<String>, TagMatchMode) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var selected by remember(initialSelected) { mutableStateOf(initialSelected) }
+    var matchMode by remember(initialMatchMode) { mutableStateOf(initialMatchMode) }
+    var search by remember { mutableStateOf("") }
+
+    val availableTags = remember(tags, selected, search) {
+        val knownMap = tags.associateBy { it.name }
+        val combined = (tags.map { it.name } + selected).distinct().map { name ->
+            knownMap[name] ?: TagCount(name = name, count = 0)
+        }
+        val needle = search.trim()
+        if (needle.isEmpty()) combined else combined.filter { it.name.contains(needle, ignoreCase = true) }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.filter_tags_sheet_title), style = MaterialTheme.typography.titleMedium)
+                if (selected.isNotEmpty()) {
+                    TextButton(onClick = { selected = emptySet() }) {
+                        Text(stringResource(R.string.action_clear))
+                    }
+                }
+            }
+
+            OutlinedTextField(
+                value = search,
+                onValueChange = { search = it },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text(stringResource(R.string.filter_tags_search_placeholder)) },
+                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (search.isNotEmpty()) {
+                        IconButton(onClick = { search = "" }) {
+                            Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.cd_clear_search))
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(28.dp),
+                colors = sinkTextFieldColors(),
             )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = decodeUrlForDisplay(item.url),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+
+            if (selected.size >= 2) {
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    SegmentedButton(
+                        selected = matchMode == TagMatchMode.ALL,
+                        onClick = { matchMode = TagMatchMode.ALL },
+                        shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                    ) {
+                        Text(stringResource(R.string.filter_tag_match_all))
+                    }
+                    SegmentedButton(
+                        selected = matchMode == TagMatchMode.ANY,
+                        onClick = { matchMode = TagMatchMode.ANY },
+                        shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                    ) {
+                        Text(stringResource(R.string.filter_tag_match_any))
+                    }
+                }
+            }
+
+            if (availableTags.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.state_no_results),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 12.dp),
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 320.dp),
+                ) {
+                    items(availableTags, key = { it.name }) { tag ->
+                        val checked = tag.name in selected
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    selected = if (checked) selected - tag.name else selected + tag.name
+                                }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(
+                                checked = checked,
+                                onCheckedChange = { isChecked ->
+                                    selected = if (isChecked) selected + tag.name else selected - tag.name
+                                },
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = tag.name,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (tag.count > 0) {
+                                Text(
+                                    text = tag.count.toString(),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Button(
+                onClick = { onApply(selected, matchMode) },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    if (selected.isEmpty()) {
+                        stringResource(R.string.filter_all_tags)
+                    } else {
+                        stringResource(R.string.filter_tags_apply, selected.size)
+                    },
+                )
+            }
         }
     }
 }
