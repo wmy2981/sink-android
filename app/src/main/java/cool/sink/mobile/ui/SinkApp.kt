@@ -13,9 +13,9 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.FactCheck
 import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.Bolt
-import androidx.compose.material.icons.outlined.FactCheck
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material3.Icon
@@ -146,7 +146,7 @@ fun SinkApp(container: AppContainer) {
                                         restoreState = true
                                     }
                                 },
-                                icon = { Icon(Icons.Outlined.FactCheck, contentDescription = null) },
+                                icon = { Icon(Icons.AutoMirrored.Outlined.FactCheck, contentDescription = null) },
                                 label = { Text(stringResource(R.string.nav_check)) },
                             )
                             NavigationBarItem(

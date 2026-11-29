@@ -146,8 +146,8 @@ data class RealtimeLocationsResponse(
 @Serializable
 data class LinkCheckRequest(
     val cursor: String? = null,
-    val limit: Int = 6,
-    val timeout: Int = 6,
+    val limit: Int,
+    val timeout: Int,
 )
 
 @Serializable
