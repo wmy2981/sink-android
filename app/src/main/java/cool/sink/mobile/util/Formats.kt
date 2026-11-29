@@ -23,6 +23,12 @@ fun formatDate(epochSeconds: Long?): String? = epochSeconds?.let {
     Instant.ofEpochSecond(it).atZone(ZoneId.systemDefault()).format(dateFormatter)
 }
 
+fun formatIsoDateTime(iso: String?): String? = iso?.trim()?.takeIf { it.isNotEmpty() }?.let {
+    runCatching {
+        Instant.parse(it).atZone(ZoneId.systemDefault()).format(dateTimeFormatter)
+    }.getOrNull()
+}
+
 fun normalizeTag(raw: String): String = raw.trim().lowercase(Locale.ROOT)
 
 /**

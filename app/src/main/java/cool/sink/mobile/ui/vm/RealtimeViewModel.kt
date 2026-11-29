@@ -41,8 +41,12 @@ class RealtimeViewModel(private val repository: SinkRepository) : ViewModel() {
         val events: List<RealtimeLogEvent> = emptyList(),
         val locations: List<RealtimeLocation> = emptyList(),
         val lastUpdatedEpochSeconds: Long? = null,
-        val error: UiText? = null,
-    )
+        val countersError: UiText? = null,
+        val chartError: UiText? = null,
+        val eventsError: UiText? = null,
+    ) {
+        val hasAnyError: Boolean get() = countersError != null || chartError != null || eventsError != null
+    }
 
     private val _state = MutableStateFlow(
         computeRealtimeRange(RealtimeWindow.LAST_1H).let { (start, end) ->
@@ -90,75 +94,95 @@ class RealtimeViewModel(private val repository: SinkRepository) : ViewModel() {
                     endAt = end,
                     loading = !fromPull && !silent && it.events.isEmpty() && it.views.isEmpty(),
                     refreshing = fromPull,
-                    error = if (silent) it.error else null,
+                    countersError = if (silent) it.countersError else null,
+                    chartError = if (silent) it.chartError else null,
+                    eventsError = if (silent) it.eventsError else null,
                 )
             }
             val slugQuery = snapshot.slugFilter.trim().ifEmpty { null }
             val tz = ZoneId.systemDefault().id
             val unit = chooseViewUnit(start, end)
-            try {
-                coroutineScope {
-                    val countersDef = async {
-                        repository.statsCounters(slug = slugQuery, startAt = start, endAt = end)
+            coroutineScope {
+                val countersDef = async {
+                    try {
+                        Result.success(repository.statsCounters(slug = slugQuery, startAt = start, endAt = end))
+                    } catch (error: SinkException) {
+                        Result.failure(error)
                     }
-                    val viewsDef = async {
-                        repository.statsViews(
-                            unit = unit,
-                            clientTimezone = tz,
-                            slug = slugQuery,
-                            startAt = start,
-                            endAt = end,
-                        )
-                    }
-                    val eventsDef = async {
-                        repository.realtimeEvents(
-                            limit = 100,
-                            slug = slugQuery,
-                            startAt = start,
-                            endAt = end,
-                        )
-                    }
-                    val locationsDef = async {
-                        runCatching {
-                            repository.realtimeLocations(
-                                limit = 20,
+                }
+                val viewsDef = async {
+                    try {
+                        Result.success(
+                            repository.statsViews(
+                                unit = unit,
+                                clientTimezone = tz,
                                 slug = slugQuery,
                                 startAt = start,
                                 endAt = end,
-                            )
-                        }.getOrDefault(emptyList())
+                            ),
+                        )
+                    } catch (error: SinkException) {
+                        Result.failure(error)
                     }
+                }
+                val eventsDef = async {
+                    try {
+                        Result.success(
+                            repository.realtimeEvents(
+                                limit = 100,
+                                slug = slugQuery,
+                                startAt = start,
+                                endAt = end,
+                            ),
+                        )
+                    } catch (error: SinkException) {
+                        Result.failure(error)
+                    }
+                }
+                val locationsDef = async {
+                    runCatching {
+                        repository.realtimeLocations(
+                            limit = 20,
+                            slug = slugQuery,
+                            startAt = start,
+                            endAt = end,
+                        )
+                    }.getOrDefault(emptyList())
+                }
 
-                    val counters = countersDef.await()
-                    val views = viewsDef.await()
-                    val incomingEvents = eventsDef.await()
-                    val locations = locationsDef.await()
+                val countersRes = countersDef.await()
+                val viewsRes = viewsDef.await()
+                val eventsRes = eventsDef.await()
+                val locations = locationsDef.await()
 
-                    val mergedEvents = (incomingEvents + _state.value.events)
+                val incomingEvents = eventsRes.getOrNull()
+                val mergedEvents = if (incomingEvents != null) {
+                    (incomingEvents + _state.value.events)
                         .filter { it.timestamp in start..end }
                         .distinctBy { it.id.ifBlank { "${it.slug}:${it.timestamp}:${it.city}" } }
                         .sortedByDescending { it.timestamp }
                         .take(100)
-
-                    _state.update {
-                        it.copy(
-                            loading = false,
-                            refreshing = false,
-                            counters = counters,
-                            views = views,
-                            events = if (slugQuery != it.slugFilter.trim().ifEmpty { null }) incomingEvents else mergedEvents,
-                            locations = locations,
-                            lastUpdatedEpochSeconds = System.currentTimeMillis() / 1000,
-                            error = null,
-                        )
-                    }
+                } else {
+                    _state.value.events
                 }
-            } catch (error: SinkException) {
-                _state.update {
-                    it.copy(
+
+                _state.update { current ->
+                    val currentSlug = current.slugFilter.trim().ifEmpty { null }
+                    current.copy(
                         loading = false,
                         refreshing = false,
-                        error = error.text,
+                        counters = countersRes.getOrElse { current.counters },
+                        views = viewsRes.getOrElse { current.views },
+                        events = when {
+                            incomingEvents == null -> current.events
+                            slugQuery != currentSlug -> incomingEvents
+                            else -> mergedEvents
+                        },
+                        locations = locations,
+                        lastUpdatedEpochSeconds = System.currentTimeMillis() / 1000,
+                        countersError = (countersRes.exceptionOrNull() as? SinkException)?.text,
+                        chartError = (viewsRes.exceptionOrNull() as? SinkException)?.text,
+                        eventsError = (eventsRes.exceptionOrNull() as? SinkException)?.text,
                     )
                 }
             }

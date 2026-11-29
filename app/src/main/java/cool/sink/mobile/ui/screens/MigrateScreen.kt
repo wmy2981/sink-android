@@ -77,6 +77,7 @@ import cool.sink.mobile.ui.components.sinkTextFieldColors
 import cool.sink.mobile.ui.vm.ExportStatus
 import cool.sink.mobile.ui.vm.MigrateViewModel
 import cool.sink.mobile.ui.vm.PendingSaveFile
+import cool.sink.mobile.util.formatIsoDateTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -97,8 +98,27 @@ fun MigrateScreen(
     var pendingSaveFile by remember { mutableStateOf<PendingSaveFile?>(null) }
     var showForceMigrationDialog by remember { mutableStateOf(false) }
 
-    val saveDocumentLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("*/*"),
+    val saveJsonLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri: Uri? ->
+        val file = pendingSaveFile ?: return@rememberLauncherForActivityResult
+        pendingSaveFile = null
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use { stream ->
+                        stream.write(file.content.toByteArray(Charsets.UTF_8))
+                    } != null
+                }.getOrDefault(false)
+            }
+            val msgRes = if (saved) R.string.migrate_file_saved else R.string.migrate_file_save_failed
+            snackbarHostState.showSnackbar(context.getString(msgRes))
+        }
+    }
+
+    val saveCsvLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv"),
     ) { uri: Uri? ->
         val file = pendingSaveFile ?: return@rememberLauncherForActivityResult
         pendingSaveFile = null
@@ -143,7 +163,11 @@ fun MigrateScreen(
     LaunchedEffect(Unit) {
         viewModel.saveRequests.collect { file ->
             pendingSaveFile = file
-            saveDocumentLauncher.launch(file.filename)
+            if (file.mimeType == "text/csv") {
+                saveCsvLauncher.launch(file.filename)
+            } else {
+                saveJsonLauncher.launch(file.filename)
+            }
         }
     }
 
@@ -225,7 +249,7 @@ fun MigrateScreen(
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
-                            onClick = { openJsonLauncher.launch(arrayOf("application/json", "text/plain")) },
+                            onClick = { openJsonLauncher.launch(arrayOf("*/*")) },
                             enabled = !state.importing,
                             modifier = Modifier.weight(1f),
                         ) {
@@ -434,6 +458,9 @@ fun MigrateScreen(
                         },
                     )
                     state.migrationMarker?.let { marker ->
+                        formatIsoDateTime(marker.completedAt)?.let { completedTime ->
+                            InfoRow(stringResource(R.string.migrate_d1_completed_at), completedTime)
+                        }
                         InfoRow(stringResource(R.string.migrate_d1_scanned), marker.scanned.toString())
                         InfoRow(stringResource(R.string.migrate_d1_inserted), marker.inserted.toString())
                         InfoRow(stringResource(R.string.migrate_d1_skipped), marker.skipped.toString())
@@ -470,7 +497,7 @@ fun MigrateScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
                             onClick = { viewModel.runMigration(force = false) },
-                            enabled = !state.migrationRunning && !state.migrationCompleted,
+                            enabled = !state.migrationLoading && !state.migrationRunning && !state.migrationCompleted,
                             modifier = Modifier.weight(1f),
                         ) {
                             Text(
@@ -481,7 +508,7 @@ fun MigrateScreen(
                         }
                         OutlinedButton(
                             onClick = { showForceMigrationDialog = true },
-                            enabled = !state.migrationRunning,
+                            enabled = !state.migrationLoading && !state.migrationRunning,
                             modifier = Modifier.weight(1f),
                         ) {
                             Text(stringResource(R.string.migrate_d1_force_rescan))

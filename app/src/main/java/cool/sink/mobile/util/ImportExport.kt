@@ -1,5 +1,6 @@
 package cool.sink.mobile.util
 
+import cool.sink.mobile.data.ExportFilePayload
 import cool.sink.mobile.data.ExportLinksResponse
 import cool.sink.mobile.data.ImportResult
 import cool.sink.mobile.data.ImportResultItem
@@ -18,6 +19,9 @@ import kotlinx.serialization.json.jsonObject
 private val exportJson = Json {
     ignoreUnknownKeys = true
     explicitNulls = false
+    encodeDefaults = true
+    coerceInputValues = true
+    isLenient = true
     prettyPrint = true
 }
 
@@ -68,15 +72,17 @@ fun parseAndValidateImportJson(rawJson: String): ImportParseResult {
 }
 
 fun serializeLinksExport(links: List<Link>, now: Instant = Instant.now()): String {
-    val payload = ExportLinksResponse(
+    val payload = ExportFilePayload(
         version = "1.0",
         exportedAt = now.toString(),
         count = links.size,
         links = links,
-        cursor = null,
-        listComplete = true,
     )
     return exportJson.encodeToString(payload)
+}
+
+fun sanitizeLinksForImport(links: List<Link>): List<Link> = links.map { link ->
+    if (isMaskedLinkPassword(link.password)) link.copy(password = null) else link
 }
 
 fun serializeFailedImportLinks(

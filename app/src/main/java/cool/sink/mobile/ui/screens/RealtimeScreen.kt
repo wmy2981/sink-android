@@ -176,7 +176,7 @@ fun RealtimeScreen(
                             )
                             RealtimeStatusBadge(
                                 paused = state.paused,
-                                hasError = state.error != null,
+                                hasError = state.hasAnyError,
                             )
                         }
                     }
@@ -186,7 +186,7 @@ fun RealtimeScreen(
                     CountersRow(
                         counters = state.counters,
                         loading = state.loading,
-                        errorText = state.error?.asString(),
+                        errorText = state.countersError?.asString(),
                         onRetry = { viewModel.refresh() },
                     )
                 }
@@ -197,7 +197,7 @@ fun RealtimeScreen(
                         startAt = state.startAt,
                         endAt = state.endAt,
                         loading = state.loading,
-                        errorText = state.error?.asString(),
+                        errorText = state.chartError?.asString(),
                         onRetry = { viewModel.refresh() },
                         showVisitors = false,
                         barMode = true,
@@ -229,6 +229,18 @@ fun RealtimeScreen(
                             ) {
                                 CircularProgressIndicator(modifier = Modifier.size(28.dp))
                             }
+                        }
+                    }
+
+                    state.eventsError != null && state.events.isEmpty() -> {
+                        item(key = "events-error") {
+                            EmptyState(
+                                icon = Icons.Outlined.Public,
+                                title = stringResource(R.string.state_load_failed),
+                                subtitle = state.eventsError?.asString().orEmpty(),
+                                actionLabel = stringResource(R.string.action_retry),
+                                onAction = { viewModel.refresh() },
+                            )
                         }
                     }
 

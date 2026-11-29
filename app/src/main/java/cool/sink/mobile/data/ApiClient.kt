@@ -20,6 +20,7 @@ class SinkApiFactory {
         ignoreUnknownKeys = true
         explicitNulls = false
         isLenient = true
+        coerceInputValues = true
     }
 
     private val baseClient = OkHttpClient.Builder()

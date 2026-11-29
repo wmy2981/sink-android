@@ -140,10 +140,22 @@ fun LinkCheckScreen(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Text(
-                            text = stringResource(R.string.check_total_links, state.totalCount),
-                            style = MaterialTheme.typography.titleSmall,
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = state.totalCount?.let { stringResource(R.string.check_total_links, it) }
+                                    ?: stringResource(R.string.check_total_links_unknown),
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            if (state.countLoadFailed && !state.checking) {
+                                TextButton(onClick = viewModel::loadTotalCount) {
+                                    Text(stringResource(R.string.action_retry))
+                                }
+                            }
+                        }
                         Column {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -177,26 +189,47 @@ fun LinkCheckScreen(
                         }
 
                         if (state.checking || state.results.isNotEmpty()) {
-                            val total = state.totalCount.coerceAtLeast(state.results.size).coerceAtLeast(1)
-                            val progress = (state.results.size.toFloat() / total.toFloat()).coerceIn(0f, 1f)
-                            LinearProgressIndicator(
-                                progress = { progress },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(6.dp)
-                                    .clip(RoundedCornerShape(3.dp)),
-                            )
-                            Text(
-                                text = stringResource(
-                                    R.string.check_progress_summary,
-                                    state.results.size,
-                                    state.totalCount.coerceAtLeast(state.results.size),
-                                    state.okCount,
-                                    state.abnormalCount,
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            val knownTotal = state.totalCount?.coerceAtLeast(state.results.size)
+                            if (knownTotal != null && knownTotal > 0) {
+                                val progress = (state.results.size.toFloat() / knownTotal.toFloat()).coerceIn(0f, 1f)
+                                LinearProgressIndicator(
+                                    progress = { progress },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(6.dp)
+                                        .clip(RoundedCornerShape(3.dp)),
+                                )
+                                Text(
+                                    text = stringResource(
+                                        R.string.check_progress_summary,
+                                        state.results.size,
+                                        knownTotal,
+                                        state.okCount,
+                                        state.abnormalCount,
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            } else {
+                                if (state.checking) {
+                                    LinearProgressIndicator(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(6.dp)
+                                            .clip(RoundedCornerShape(3.dp)),
+                                    )
+                                }
+                                Text(
+                                    text = stringResource(
+                                        R.string.check_progress_summary_unknown,
+                                        state.results.size,
+                                        state.okCount,
+                                        state.abnormalCount,
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
 
                         state.error?.let { err ->
@@ -225,7 +258,7 @@ fun LinkCheckScreen(
                             } else {
                                 Button(
                                     onClick = viewModel::startCheck,
-                                    enabled = !state.loadingCount && state.totalCount > 0,
+                                    enabled = state.canStart,
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))

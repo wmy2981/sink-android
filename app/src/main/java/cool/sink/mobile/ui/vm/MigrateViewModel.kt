@@ -21,6 +21,7 @@ import cool.sink.mobile.util.computeDateRange
 import cool.sink.mobile.util.createExportFilename
 import cool.sink.mobile.util.mergeImportResults
 import cool.sink.mobile.util.parseAndValidateImportJson
+import cool.sink.mobile.util.sanitizeLinksForImport
 import cool.sink.mobile.util.serializeFailedImportLinks
 import cool.sink.mobile.util.serializeLinksExport
 import kotlinx.coroutines.channels.Channel
@@ -195,7 +196,7 @@ class MigrateViewModel(private val repository: SinkRepository) : ViewModel() {
         if (snapshot.importing || snapshot.parsedImportLinks.isEmpty()) return
         viewModelScope.launch {
             _state.update { it.copy(importing = true, importProgress = 0f, importResult = null) }
-            val links = snapshot.parsedImportLinks
+            val links = sanitizeLinksForImport(snapshot.parsedImportLinks)
             val batchSize = 25
             val chunks = links.chunked(batchSize)
             val batchResults = mutableListOf<Pair<Int, ImportResult>>()

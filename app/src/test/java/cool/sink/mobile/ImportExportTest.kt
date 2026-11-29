@@ -7,6 +7,7 @@ import cool.sink.mobile.util.ImportParseResult
 import cool.sink.mobile.util.createExportFilename
 import cool.sink.mobile.util.mergeImportResults
 import cool.sink.mobile.util.parseAndValidateImportJson
+import cool.sink.mobile.util.sanitizeLinksForImport
 import cool.sink.mobile.util.serializeFailedImportLinks
 import cool.sink.mobile.util.serializeLinksExport
 import java.time.Instant
@@ -43,9 +44,14 @@ class ImportExportTest {
 
     @Test
     fun `serializeLinksExport and failed items keep link fields and _importError`() {
-        val links = listOf(Link(slug = "demo", url = "https://example.com"))
+        val links = listOf(Link(slug = "demo", url = "https://example.com", password = "__SINK_MASKED__abc"))
         val exported = serializeLinksExport(links, Instant.parse("2026-06-15T00:00:00Z"))
+        assertTrue(exported.contains("\"version\": \"1.0\""))
         assertTrue(exported.contains("\"slug\": \"demo\""))
+        assertTrue(!exported.contains("list_complete"))
+
+        val sanitized = sanitizeLinksForImport(links)
+        assertEquals(null, sanitized.single().password)
 
         val failedJson = serializeFailedImportLinks(
             failedItems = listOf(ImportResultItem(index = 0, slug = "demo", url = "https://example.com", reason = "conflict")),

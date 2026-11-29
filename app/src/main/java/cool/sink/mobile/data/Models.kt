@@ -54,21 +54,21 @@ data class SearchItem(
 @Serializable
 data class TagCount(
     val name: String,
-    val count: Int = 0,
+    @Serializable(with = TolerantIntSerializer::class) val count: Int = 0,
 )
 
 @Serializable
 data class LinkCountResponse(
-    val count: Int = 0,
+    @Serializable(with = TolerantIntSerializer::class) val count: Int = 0,
 )
 
 /** Usage counters shown on link cards; absent rows mean zero activity. */
 @Serializable
 data class LinkCounters(
     val id: String = "",
-    val visits: Long = 0,
-    val visitors: Long = 0,
-    val referers: Long = 0,
+    @Serializable(with = TolerantLongSerializer::class) val visits: Long = 0,
+    @Serializable(with = TolerantLongSerializer::class) val visitors: Long = 0,
+    @Serializable(with = TolerantLongSerializer::class) val referers: Long = 0,
 )
 
 @Serializable
@@ -79,8 +79,8 @@ data class LinkCountersResponse(
 @Serializable
 data class ViewDataPoint(
     val time: String = "",
-    val visits: Long = 0,
-    val visitors: Long = 0,
+    @Serializable(with = TolerantLongSerializer::class) val visits: Long = 0,
+    @Serializable(with = TolerantLongSerializer::class) val visitors: Long = 0,
 )
 
 @Serializable
@@ -90,10 +90,10 @@ data class ViewsResponse(
 
 @Serializable
 data class HeatmapDataPoint(
-    val weekday: Int = 1,
-    val hour: Int = 0,
-    val visits: Long = 0,
-    val visitors: Long = 0,
+    @Serializable(with = TolerantIntSerializer::class) val weekday: Int = 1,
+    @Serializable(with = TolerantIntSerializer::class) val hour: Int = 0,
+    @Serializable(with = TolerantLongSerializer::class) val visits: Long = 0,
+    @Serializable(with = TolerantLongSerializer::class) val visitors: Long = 0,
 )
 
 @Serializable
@@ -104,7 +104,7 @@ data class HeatmapResponse(
 @Serializable
 data class MetricItem(
     val name: String = "",
-    val count: Long = 0,
+    @Serializable(with = TolerantLongSerializer::class) val count: Long = 0,
 )
 
 @Serializable
@@ -125,17 +125,17 @@ data class RealtimeLogEvent(
     val referer: String? = null,
     val deviceType: String? = null,
     @SerialName("COLO") val colo: String? = null,
-    val latitude: Double? = null,
-    val longitude: Double? = null,
-    val timestamp: Long = 0L,
+    @Serializable(with = TolerantNullableDoubleSerializer::class) val latitude: Double? = null,
+    @Serializable(with = TolerantNullableDoubleSerializer::class) val longitude: Double? = null,
+    @Serializable(with = TolerantLongSerializer::class) val timestamp: Long = 0L,
 )
 
 @Serializable
 data class RealtimeLocation(
     val city: String = "",
-    val latitude: Double = 0.0,
-    val longitude: Double = 0.0,
-    val count: Long = 0L,
+    @Serializable(with = TolerantDoubleSerializer::class) val latitude: Double = 0.0,
+    @Serializable(with = TolerantDoubleSerializer::class) val longitude: Double = 0.0,
+    @Serializable(with = TolerantLongSerializer::class) val count: Long = 0L,
 )
 
 @Serializable
@@ -154,10 +154,10 @@ data class LinkCheckRequest(
 data class LinkCheckResult(
     val slug: String,
     val url: String,
-    val status: Int = 0,
+    @Serializable(with = TolerantIntSerializer::class) val status: Int = 0,
     val ok: Boolean = false,
     val error: String? = null,
-    val duration: Long = 0,
+    @Serializable(with = TolerantLongSerializer::class) val duration: Long = 0,
     val checkedAt: String = "",
 )
 
@@ -179,8 +179,16 @@ data class ExportLinksResponse(
 )
 
 @Serializable
+data class ExportFilePayload(
+    val version: String,
+    val exportedAt: String,
+    val count: Int,
+    val links: List<Link>,
+)
+
+@Serializable
 data class ImportLinksPayload(
-    val version: String = "1.0",
+    val version: String,
     val links: List<Link>,
 )
 

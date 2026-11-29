@@ -49,7 +49,8 @@ class LinkCheckViewModel(private val repository: SinkRepository) : ViewModel() {
 
     data class UiState(
         val loadingCount: Boolean = true,
-        val totalCount: Int = 0,
+        val countLoadFailed: Boolean = false,
+        val totalCount: Int? = null,
         val batchSize: Int = 6,
         val timeoutSeconds: Int = 6,
         val checking: Boolean = false,
@@ -64,6 +65,7 @@ class LinkCheckViewModel(private val repository: SinkRepository) : ViewModel() {
         val okCount: Int get() = results.count { it.ok }
         val statusGroups: List<StatusTabItem> get() = abnormalStatusCounts(results)
         val filteredResults: List<LinkCheckResult> get() = filterCheckResults(results, selectedTab)
+        val canStart: Boolean get() = !checking && !loadingCount && (totalCount == null || totalCount > 0)
     }
 
     private val _state = MutableStateFlow(UiState())
@@ -80,12 +82,12 @@ class LinkCheckViewModel(private val repository: SinkRepository) : ViewModel() {
 
     fun loadTotalCount() {
         viewModelScope.launch {
-            _state.update { it.copy(loadingCount = true, error = null) }
+            _state.update { it.copy(loadingCount = true, countLoadFailed = false, error = null) }
             try {
                 val count = repository.countLinks(status = "all")
-                _state.update { it.copy(loadingCount = false, totalCount = count) }
+                _state.update { it.copy(loadingCount = false, countLoadFailed = false, totalCount = count) }
             } catch (error: SinkException) {
-                _state.update { it.copy(loadingCount = false, error = error.text) }
+                _state.update { it.copy(loadingCount = false, countLoadFailed = true, totalCount = null, error = error.text) }
             }
         }
     }
@@ -120,11 +122,15 @@ class LinkCheckViewModel(private val repository: SinkRepository) : ViewModel() {
                 )
             }
             try {
-                val total = repository.countLinks(status = "all")
-                _state.update { it.copy(totalCount = total, loadingCount = false) }
-                if (total == 0) {
-                    _state.update { it.copy(checking = false, completed = true) }
-                    return@launch
+                val total = runCatching { repository.countLinks(status = "all") }.getOrNull()
+                if (total != null) {
+                    _state.update { it.copy(totalCount = total, loadingCount = false, countLoadFailed = false) }
+                    if (total == 0) {
+                        _state.update { it.copy(checking = false, completed = true) }
+                        return@launch
+                    }
+                } else {
+                    _state.update { it.copy(loadingCount = false) }
                 }
 
                 val seenSlugs = LinkedHashSet<String>()
@@ -213,7 +219,7 @@ class LinkCheckViewModel(private val repository: SinkRepository) : ViewModel() {
                     }
                     current.copy(
                         results = updated,
-                        totalCount = (current.totalCount - 1).coerceAtLeast(0),
+                        totalCount = current.totalCount?.let { count -> (count - 1).coerceAtLeast(0) },
                         selectedTab = nextTab,
                     )
                 }

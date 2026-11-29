@@ -4,6 +4,7 @@ import cool.sink.mobile.data.CreateLinkPayload
 import cool.sink.mobile.data.SinkApiFactory
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
@@ -303,19 +304,83 @@ class SinkApiFactoryTest {
         kotlinx.coroutines.runBlocking {
             val exported = api.exportLinks(status = "all")
             assertEquals(1, exported.links.size)
+            server.takeRequest()
 
-            val imported = api.importLinks(cool.sink.mobile.data.ImportLinksPayload(links = exported.links))
+            val imported = api.importLinks(cool.sink.mobile.data.ImportLinksPayload(version = "1.0", links = exported.links))
             assertEquals(1, imported.success)
+            val importBody = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+            assertEquals("1.0", importBody["version"]?.jsonPrimitive?.content)
 
             val csv = api.exportAccessStats(startAt = 100L, endAt = 200L).use { it.string() }
             assertTrue(csv.startsWith("slug,url"))
+            server.takeRequest()
 
             val backup = api.backup()
             assertTrue(backup.success)
+            server.takeRequest()
 
             val migration = api.migrationStatus()
             assertTrue(migration.completed)
             assertEquals(10, migration.marker?.scanned)
+        }
+    }
+
+    @Test
+    fun `WAE endpoints tolerate null, NaN, empty string, and decimal values`() {
+        server.enqueue(
+            MockResponse().setResponseCode(200).setHeader("Content-Type", "application/json")
+                .setBody("""{"data":[{"visits":null,"visitors":"NaN","referers":"12.6"}]}"""),
+        )
+        server.enqueue(
+            MockResponse().setResponseCode(200).setHeader("Content-Type", "application/json")
+                .setBody("""{"data":[{"time":"2026-06-15","visits":"","visitors":4.2}]}"""),
+        )
+        server.enqueue(
+            MockResponse().setResponseCode(200).setHeader("Content-Type", "application/json")
+                .setBody("""{"data":[{"weekday":"3","hour":"9","visits":null,"visitors":"NaN"}]}"""),
+        )
+        server.enqueue(
+            MockResponse().setResponseCode(200).setHeader("Content-Type", "application/json")
+                .setBody("""{"data":[{"name":"","count":15.0}]}"""),
+        )
+        server.enqueue(
+            MockResponse().setResponseCode(200).setHeader("Content-Type", "application/json")
+                .setBody("""[{"id":"ev1","slug":"demo","latitude":null,"longitude":"NaN","timestamp":"1700000000"}]"""),
+        )
+        server.enqueue(
+            MockResponse().setResponseCode(200).setHeader("Content-Type", "application/json")
+                .setBody("""{"data":[{"city":"Tokyo","latitude":"35.68","longitude":"NaN","count":7.0}]}"""),
+        )
+
+        val api = factory.create(server.url("/").toString(), "token")
+        kotlinx.coroutines.runBlocking {
+            val c = api.statsCounters().data.orEmpty().single()
+            assertEquals(0L, c.visits)
+            assertEquals(0L, c.visitors)
+            assertEquals(13L, c.referers)
+
+            val v = api.statsViews(unit = "day", clientTimezone = "UTC").data.orEmpty().single()
+            assertEquals(0L, v.visits)
+            assertEquals(4L, v.visitors)
+
+            val h = api.statsHeatmap(clientTimezone = "UTC").data.orEmpty().single()
+            assertEquals(3, h.weekday)
+            assertEquals(9, h.hour)
+            assertEquals(0L, h.visits)
+            assertEquals(0L, h.visitors)
+
+            val m = api.statsMetrics(type = "referer").data.orEmpty().single()
+            assertEquals(15L, m.count)
+
+            val ev = api.realtimeEvents().single()
+            assertNull(ev.latitude)
+            assertNull(ev.longitude)
+            assertEquals(1700000000L, ev.timestamp)
+
+            val loc = api.realtimeLocations().data.orEmpty().single()
+            assertEquals(35.68, loc.latitude, 0.001)
+            assertEquals(0.0, loc.longitude, 0.001)
+            assertEquals(7L, loc.count)
         }
     }
 }
