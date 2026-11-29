@@ -234,6 +234,8 @@
     <string name="date_preset_last_30d">Last 30 days</string>
     <string name="date_preset_last_90d">Last 90 days</string>
     <string name="date_preset_custom">Custom range</string>
+    <string name="date_range_start">Start date</string>
+    <string name="date_range_end">End date</string>
     <string name="metric_group_location">Location</string>
     <string name="metric_group_traffic">Traffic</string>
     <string name="metric_group_locale">Locale</string>

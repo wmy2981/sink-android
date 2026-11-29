@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.OpenInFull
 import androidx.compose.material.icons.outlined.People
@@ -38,7 +40,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -46,6 +47,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -56,6 +58,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -169,33 +173,91 @@ fun DateRangeSelector(
             initialSelectedStartDateMillis = datePickerMillis(startAt),
             initialSelectedEndDateMillis = datePickerMillis(endAt),
         )
-        DatePickerDialog(
+        Dialog(
             onDismissRequest = { showCustomPicker = false },
-            confirmButton = {
-                TextButton(
-                    enabled = rangeState.selectedStartDateMillis != null && rangeState.selectedEndDateMillis != null,
-                    onClick = {
-                        val s = rangeState.selectedStartDateMillis ?: return@TextButton
-                        val e = rangeState.selectedEndDateMillis ?: return@TextButton
-                        val startSec = startOfLocalDayEpochSeconds(s)
-                        val endSec = endOfLocalDayEpochSeconds(e)
-                        if (endSec >= startSec) {
-                            onSelectCustomRange(startSec, endSec)
-                        }
-                        showCustomPicker = false
-                    },
-                ) { Text(stringResource(R.string.action_confirm)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showCustomPicker = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false,
+            ),
         ) {
-            DateRangePicker(
-                state = rangeState,
-                modifier = Modifier.height(420.dp),
-            )
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .navigationBarsPadding(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconButton(onClick = { showCustomPicker = false }) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = stringResource(R.string.action_close),
+                            )
+                        }
+                        Text(
+                            text = stringResource(R.string.date_preset_custom),
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(horizontal = 8.dp),
+                        )
+                        TextButton(
+                            enabled = rangeState.selectedStartDateMillis != null && rangeState.selectedEndDateMillis != null,
+                            onClick = {
+                                val s = rangeState.selectedStartDateMillis ?: return@TextButton
+                                val e = rangeState.selectedEndDateMillis ?: return@TextButton
+                                val startSec = startOfLocalDayEpochSeconds(s)
+                                val endSec = endOfLocalDayEpochSeconds(e)
+                                if (endSec >= startSec) {
+                                    onSelectCustomRange(startSec, endSec)
+                                }
+                                showCustomPicker = false
+                            },
+                        ) {
+                            Text(stringResource(R.string.action_confirm))
+                        }
+                    }
+                    HorizontalDivider()
+                    val startLabel = rangeState.selectedStartDateMillis
+                        ?.let { formatDate(startOfLocalDayEpochSeconds(it)) }
+                        ?: stringResource(R.string.date_range_start)
+                    val endLabel = rangeState.selectedEndDateMillis
+                        ?.let { formatDate(startOfLocalDayEpochSeconds(it)) }
+                        ?: stringResource(R.string.date_range_end)
+                    DateRangePicker(
+                        state = rangeState,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        title = null,
+                        showModeToggle = true,
+                        headline = {
+                            Text(
+                                text = "$startLabel — $endLabel",
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(
+                                    start = 24.dp,
+                                    end = 12.dp,
+                                    top = 8.dp,
+                                    bottom = 12.dp,
+                                ),
+                            )
+                        },
+                    )
+                }
+            }
         }
     }
 }

@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -31,6 +32,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -48,6 +51,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import cool.sink.mobile.AppContainer
 import cool.sink.mobile.R
+import cool.sink.mobile.data.Settings
 import cool.sink.mobile.ui.screens.AnalyticsScreen
 import cool.sink.mobile.ui.screens.ConnectScreen
 import cool.sink.mobile.ui.screens.LinkCheckScreen
@@ -70,29 +74,40 @@ private object Routes {
     const val SETTINGS = "settings"
 }
 
+private val TopLevelRoutes = setOf(
+    Routes.LINKS,
+    Routes.ANALYTICS,
+    Routes.REALTIME,
+    Routes.CHECK,
+    Routes.MIGRATE,
+)
+
+val LocalSettings = compositionLocalOf { Settings() }
+
 @Composable
 fun SinkApp(container: AppContainer) {
     val settings by container.settingsStore.settings.collectAsStateWithLifecycle(initialValue = null)
 
     val current = settings
     if (current == null) {
-        Box(Modifier.fillMaxSize().background(Color(0xFF0B0B0C)))
+        val placeholderBg = if (isSystemInDarkTheme()) Color(0xFF101410) else Color(0xFFF6FBF3)
+        Box(Modifier.fillMaxSize().background(placeholderBg))
         return
     }
 
     SinkTheme(themeMode = current.themeMode, dynamicColor = current.dynamicColor) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background,
-        ) {
-            val navController = rememberNavController()
-            val startDestination = remember {
-                if (current.isConnected) Routes.LINKS else Routes.CONNECT
-            }
-            val backStackEntry by navController.currentBackStackEntryAsState()
-            val currentRoute = backStackEntry?.destination?.route
-            val topLevelRoutes = setOf(Routes.LINKS, Routes.ANALYTICS, Routes.REALTIME, Routes.CHECK, Routes.MIGRATE)
-            val showBottomBar = currentRoute in topLevelRoutes
+        CompositionLocalProvider(LocalSettings provides current) {
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = MaterialTheme.colorScheme.background,
+            ) {
+                val navController = rememberNavController()
+                val startDestination = remember {
+                    if (current.isConnected) Routes.LINKS else Routes.CONNECT
+                }
+                val backStackEntry by navController.currentBackStackEntryAsState()
+                val currentRoute = backStackEntry?.destination?.route
+                val showBottomBar = currentRoute in TopLevelRoutes
 
             Scaffold(
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -247,14 +262,14 @@ fun SinkApp(container: AppContainer) {
                         .padding(innerPadding)
                         .consumeWindowInsets(innerPadding),
                     enterTransition = {
-                        if (targetState.destination.route in topLevelRoutes && initialState.destination.route in topLevelRoutes) {
+                        if (targetState.destination.route in TopLevelRoutes && initialState.destination.route in TopLevelRoutes) {
                             fadeIn(animationSpec = tween(180))
                         } else {
                             slideInHorizontally(animationSpec = tween(240)) { fullWidth -> fullWidth }
                         }
                     },
                     exitTransition = {
-                        if (targetState.destination.route in topLevelRoutes && initialState.destination.route in topLevelRoutes) {
+                        if (targetState.destination.route in TopLevelRoutes && initialState.destination.route in TopLevelRoutes) {
                             fadeOut(animationSpec = tween(150))
                         } else {
                             slideOutHorizontally(animationSpec = tween(240)) { fullWidth -> -fullWidth / 4 } +
@@ -262,11 +277,19 @@ fun SinkApp(container: AppContainer) {
                         }
                     },
                     popEnterTransition = {
-                        slideInHorizontally(animationSpec = tween(240)) { fullWidth -> -fullWidth / 4 } +
+                        if (targetState.destination.route in TopLevelRoutes && initialState.destination.route in TopLevelRoutes) {
                             fadeIn(animationSpec = tween(180))
+                        } else {
+                            slideInHorizontally(animationSpec = tween(240)) { fullWidth -> -fullWidth / 4 } +
+                                fadeIn(animationSpec = tween(180))
+                        }
                     },
                     popExitTransition = {
-                        slideOutHorizontally(animationSpec = tween(240)) { fullWidth -> fullWidth }
+                        if (targetState.destination.route in TopLevelRoutes && initialState.destination.route in TopLevelRoutes) {
+                            fadeOut(animationSpec = tween(150))
+                        } else {
+                            slideOutHorizontally(animationSpec = tween(240)) { fullWidth -> fullWidth }
+                        }
                     },
                 ) {
                     composable(Routes.CONNECT) {
@@ -404,6 +427,7 @@ fun SinkApp(container: AppContainer) {
                     }
                 }
             }
+        }
         }
     }
 }

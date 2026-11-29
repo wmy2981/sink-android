@@ -234,6 +234,8 @@
     <string name="date_preset_last_30d">最近 30 天</string>
     <string name="date_preset_last_90d">最近 90 天</string>
     <string name="date_preset_custom">自定义范围</string>
+    <string name="date_range_start">开始日期</string>
+    <string name="date_range_end">结束日期</string>
     <string name="metric_group_location">地区</string>
     <string name="metric_group_traffic">流量来源</string>
     <string name="metric_group_locale">语言与时区</string>
