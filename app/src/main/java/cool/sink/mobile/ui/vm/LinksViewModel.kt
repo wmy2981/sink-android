@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import cool.sink.mobile.R
 import cool.sink.mobile.data.Link
 import cool.sink.mobile.data.LinkCounters
+import cool.sink.mobile.data.MultiTagPageState
 import cool.sink.mobile.data.SearchItem
 import cool.sink.mobile.data.SinkApiFactory
 import cool.sink.mobile.data.SinkException
@@ -22,6 +23,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -57,7 +60,9 @@ class LinksViewModel(private val repository: SinkRepository) : ViewModel() {
         val counters: Map<String, LinkCounters> = emptyMap(),
         val listComplete: Boolean = true,
         val loadMoreFailed: Boolean = false,
+        val manualLoadMoreRequired: Boolean = false,
         val cursor: String? = null,
+        val multiTagState: MultiTagPageState? = null,
         val totalCount: Int? = null,
         val error: UiText? = null,
         val baseUrl: String = "",
@@ -73,19 +78,31 @@ class LinksViewModel(private val repository: SinkRepository) : ViewModel() {
     private var searchJob: Job? = null
     private var refreshJob: Job? = null
     private var loadMoreJob: Job? = null
+    private var countersJob: Job? = null
+    private var tagsJob: Job? = null
+    private var countJob: Job? = null
+    private var currentPageSize: Int = 20
 
     init {
         viewModelScope.launch {
             val settings = repository.currentSettings()
+            currentPageSize = settings.linksPageSize
             _state.update {
                 it.copy(
                     baseUrl = settings.baseUrl,
                     host = SinkApiFactory.hostOf(settings.baseUrl),
                 )
             }
+            refresh()
         }
-        refresh()
-        loadTags()
+        viewModelScope.launch {
+            repository.settings
+                .map { it.linksPageSize }
+                .distinctUntilChanged()
+                .collect { pageSize ->
+                    currentPageSize = pageSize
+                }
+        }
     }
 
     fun refresh(showIndicator: Boolean = true, fromPull: Boolean = false) {
@@ -97,7 +114,10 @@ class LinksViewModel(private val repository: SinkRepository) : ViewModel() {
         }
         refreshJob?.cancel()
         loadMoreJob?.cancel()
+        countersJob?.cancel()
+        countJob?.cancel()
         refreshJob = viewModelScope.launch {
+            val pageSize = currentPageSize
             _state.update {
                 it.copy(
                     loading = showIndicator && it.links.isEmpty(),
@@ -105,6 +125,7 @@ class LinksViewModel(private val repository: SinkRepository) : ViewModel() {
                     loadingMore = false,
                     error = null,
                     loadMoreFailed = false,
+                    manualLoadMoreRequired = false,
                 )
             }
             try {
@@ -114,28 +135,34 @@ class LinksViewModel(private val repository: SinkRepository) : ViewModel() {
                         sort = snapshot.sort.apiValue,
                         status = snapshot.status.apiValue,
                         tag = singleTag,
+                        limit = pageSize,
                     )
+                    val isComplete = page.listComplete || page.cursor.isNullOrBlank()
                     _state.update {
                         it.copy(
                             loading = false,
                             refreshing = false,
                             loadingMore = false,
                             links = page.links,
-                            cursor = page.cursor,
-                            listComplete = page.listComplete,
+                            cursor = if (isComplete) null else page.cursor,
+                            multiTagState = null,
+                            listComplete = isComplete,
                             loadMoreFailed = false,
+                            manualLoadMoreRequired = false,
                             searchResults = null,
                         )
                     }
-                    loadCounters(page.links)
+                    loadCounters(page.links, replaceJob = true)
                     loadTags()
                     loadTotalCount(snapshot.status.apiValue, singleTag)
                 } else {
-                    val filtered = repository.listLinksByTags(
+                    val page = repository.listLinksByTagsPage(
                         tags = snapshot.selectedTags,
                         matchMode = snapshot.tagMatchMode,
                         sort = snapshot.sort.apiValue,
                         status = snapshot.status.apiValue,
+                        pageSize = pageSize,
+                        pageState = null,
                         tagCounts = snapshot.tags,
                     )
                     _state.update {
@@ -143,22 +170,23 @@ class LinksViewModel(private val repository: SinkRepository) : ViewModel() {
                             loading = false,
                             refreshing = false,
                             loadingMore = false,
-                            links = filtered,
+                            links = page.links,
                             cursor = null,
-                            listComplete = true,
+                            multiTagState = page.nextState,
+                            listComplete = page.listComplete,
                             loadMoreFailed = false,
+                            manualLoadMoreRequired = !page.listComplete && page.links.isEmpty(),
                             searchResults = null,
-                            totalCount = filtered.size,
+                            totalCount = if (page.listComplete) page.links.size else null,
                         )
                     }
-                    loadCounters(filtered.take(30))
+                    loadCounters(page.links, replaceJob = true)
                     loadTags()
                 }
             } catch (error: SinkException) {
                 _state.update {
                     it.copy(loading = false, refreshing = false, error = error.text)
                 }
-                // The empty state already renders the error; keep it visible otherwise.
                 if (_state.value.links.isNotEmpty() || _state.value.searchResults != null) {
                     _messages.send(error.text)
                 }
@@ -169,26 +197,69 @@ class LinksViewModel(private val repository: SinkRepository) : ViewModel() {
     fun loadMore() {
         val snapshot = _state.value
         if (snapshot.loadingMore || snapshot.listComplete || snapshot.query.isNotBlank()) return
-        val cursor = snapshot.cursor ?: return
+        val isMultiTag = snapshot.selectedTags.size > 1
+        if (!isMultiTag && snapshot.cursor == null) return
+        if (isMultiTag && snapshot.multiTagState == null) return
+
         loadMoreJob?.cancel()
         loadMoreJob = viewModelScope.launch {
-            _state.update { it.copy(loadingMore = true, loadMoreFailed = false) }
-            try {
-                val page = repository.listLinks(
-                    cursor = cursor,
-                    sort = snapshot.sort.apiValue,
-                    status = snapshot.status.apiValue,
-                    tag = snapshot.selectedTags.firstOrNull(),
+            val pageSize = currentPageSize
+            _state.update {
+                it.copy(
+                    loadingMore = true,
+                    loadMoreFailed = false,
+                    manualLoadMoreRequired = false,
                 )
-                _state.update {
-                    it.copy(
-                        loadingMore = false,
-                        links = it.links + page.links,
-                        cursor = page.cursor,
-                        listComplete = page.listComplete,
+            }
+            try {
+                if (!isMultiTag) {
+                    val cursor = snapshot.cursor ?: return@launch
+                    val page = repository.listLinks(
+                        cursor = cursor,
+                        sort = snapshot.sort.apiValue,
+                        status = snapshot.status.apiValue,
+                        tag = snapshot.selectedTags.firstOrNull(),
+                        limit = pageSize,
                     )
+                    val existingSlugs = snapshot.links.mapTo(HashSet()) { it.slug }
+                    val added = page.links.filter { existingSlugs.add(it.slug) }
+                    val nextCursor = page.cursor
+                    val isComplete = page.listComplete || nextCursor.isNullOrBlank() || nextCursor == cursor
+                    _state.update {
+                        it.copy(
+                            loadingMore = false,
+                            links = it.links + added,
+                            cursor = if (isComplete) null else nextCursor,
+                            listComplete = isComplete,
+                            manualLoadMoreRequired = !isComplete && added.isEmpty(),
+                        )
+                    }
+                    if (added.isNotEmpty()) loadCounters(added, replaceJob = false)
+                } else {
+                    val page = repository.listLinksByTagsPage(
+                        tags = snapshot.selectedTags,
+                        matchMode = snapshot.tagMatchMode,
+                        sort = snapshot.sort.apiValue,
+                        status = snapshot.status.apiValue,
+                        pageSize = pageSize,
+                        pageState = snapshot.multiTagState,
+                        tagCounts = snapshot.tags,
+                    )
+                    val existingSlugs = snapshot.links.mapTo(HashSet()) { it.slug }
+                    val added = page.links.filter { existingSlugs.add(it.slug) }
+                    _state.update {
+                        val updatedLinks = it.links + added
+                        it.copy(
+                            loadingMore = false,
+                            links = updatedLinks,
+                            multiTagState = page.nextState,
+                            listComplete = page.listComplete,
+                            manualLoadMoreRequired = !page.listComplete && added.isEmpty(),
+                            totalCount = if (page.listComplete) updatedLinks.size else null,
+                        )
+                    }
+                    if (added.isNotEmpty()) loadCounters(added, replaceJob = false)
                 }
-                loadCounters(page.links)
             } catch (error: SinkException) {
                 _state.update { it.copy(loadingMore = false, loadMoreFailed = true) }
                 _messages.send(error.text)
@@ -206,7 +277,6 @@ class LinksViewModel(private val repository: SinkRepository) : ViewModel() {
         }
         refreshJob?.cancel()
         loadMoreJob?.cancel()
-        // A cancelled refresh must not leave the list stuck behind its spinner.
         _state.update { it.copy(loading = false, refreshing = false, loadingMore = false) }
         searchJob = viewModelScope.launch {
             delay(350)
@@ -277,28 +347,36 @@ class LinksViewModel(private val repository: SinkRepository) : ViewModel() {
         }
     }
 
-    private fun loadCounters(links: List<Link>) {
+    private fun loadCounters(links: List<Link>, replaceJob: Boolean) {
         val ids = links.mapNotNull { it.id }.distinct()
         if (ids.isEmpty()) return
-        viewModelScope.launch {
-            runCatching { repository.linkCounters(ids) }
-                .onSuccess { list ->
-                    val fetched = list.associateBy { it.id }
-                    val values = ids.associateWith { id -> fetched[id] ?: LinkCounters(id = id) }
-                    _state.update { state -> state.copy(counters = state.counters + values) }
-                }
+        val job = viewModelScope.launch {
+            for (chunk in ids.chunked(30)) {
+                runCatching { repository.linkCounters(chunk) }
+                    .onSuccess { list ->
+                        val fetched = list.associateBy { it.id }
+                        val values = chunk.associateWith { id -> fetched[id] ?: LinkCounters(id = id) }
+                        _state.update { state -> state.copy(counters = state.counters + values) }
+                    }
+            }
+        }
+        if (replaceJob) {
+            countersJob?.cancel()
+            countersJob = job
         }
     }
 
     private fun loadTags() {
-        viewModelScope.launch {
+        tagsJob?.cancel()
+        tagsJob = viewModelScope.launch {
             runCatching { repository.tags() }
                 .onSuccess { tags -> _state.update { it.copy(tags = tags) } }
         }
     }
 
     private fun loadTotalCount(status: String, tag: String?) {
-        viewModelScope.launch {
+        countJob?.cancel()
+        countJob = viewModelScope.launch {
             runCatching { repository.countLinks(status = status, tag = tag) }
                 .onSuccess { count ->
                     val current = _state.value

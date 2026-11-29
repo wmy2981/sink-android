@@ -13,6 +13,7 @@
     <string name="action_copy">Copy</string>
     <string name="action_open">Open</string>
     <string name="action_retry">Retry</string>
+    <string name="action_load_more">Load more</string>
     <string name="action_back">Back</string>
     <string name="action_new">New</string>
     <string name="action_new_link">New link</string>

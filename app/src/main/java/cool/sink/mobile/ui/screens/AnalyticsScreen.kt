@@ -269,7 +269,7 @@ fun AnalyticsScreen(
                 }
 
                 MetricGroup.entries.forEach { group ->
-                    item(key = "metric-${group.name}") {
+                    item(key = "metric-${group.name}", contentType = "metric-group") {
                         val availableDims = if (state.isLinkDetail && group == MetricGroup.TRAFFIC) {
                             listOf(MetricDimension.REFERER)
                         } else {

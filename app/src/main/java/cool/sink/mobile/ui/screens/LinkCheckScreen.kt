@@ -309,7 +309,7 @@ fun LinkCheckScreen(
                         )
                     }
                 } else {
-                    items(filtered, key = { it.slug }) { item ->
+                    items(filtered, key = { it.slug }, contentType = { "check-result" }) { item ->
                         LinkCheckResultCard(
                             item = item,
                             onOpenUrl = {

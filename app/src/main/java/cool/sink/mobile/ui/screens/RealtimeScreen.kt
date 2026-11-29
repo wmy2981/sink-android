@@ -283,6 +283,7 @@ fun RealtimeScreen(
                         items(
                             items = state.events,
                             key = { it.id.ifBlank { "${it.slug}:${it.timestamp}:${it.city}" } },
+                            contentType = { "realtime-event" },
                         ) { event ->
                             RealtimeEventCard(
                                 event = event,

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -90,6 +91,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -127,6 +129,7 @@ import cool.sink.mobile.ui.vm.StatusFilter
 import cool.sink.mobile.util.decodeUrlForDisplay
 import cool.sink.mobile.util.formatDate
 import cool.sink.mobile.util.formatDateTime
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -310,7 +313,7 @@ fun LinksScreen(
 
             Box(modifier = Modifier.fillMaxSize()) {
                 when {
-                    state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    state.loading || (state.loadingMore && state.links.isEmpty()) -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator()
                     }
 
@@ -343,7 +346,7 @@ fun LinksScreen(
                                 ),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                items(results, key = { it.slug }) { item ->
+                                items(results, key = { it.slug }, contentType = { "search-result" }) { item ->
                                     SearchResultRow(
                                         item = item,
                                         host = state.host,
@@ -363,6 +366,14 @@ fun LinksScreen(
                         }
                     }
 
+                    state.links.isEmpty() && !state.listComplete -> EmptyState(
+                        icon = Icons.Outlined.Search,
+                        title = stringResource(R.string.state_no_results),
+                        subtitle = stringResource(R.string.state_no_results_hint),
+                        actionLabel = stringResource(R.string.action_load_more),
+                        onAction = viewModel::loadMore,
+                    )
+
                     state.links.isEmpty() -> EmptyState(
                         icon = Icons.Outlined.LinkOff,
                         title = stringResource(R.string.state_no_links),
@@ -376,7 +387,32 @@ fun LinksScreen(
                         onRefresh = { viewModel.refresh(showIndicator = false, fromPull = true) },
                         modifier = Modifier.fillMaxSize(),
                     ) {
+                        val listState = rememberLazyListState()
+                        LaunchedEffect(
+                            listState,
+                            state.listComplete,
+                            state.loadingMore,
+                            state.loadMoreFailed,
+                            state.manualLoadMoreRequired,
+                            state.links.size,
+                        ) {
+                            if (state.listComplete || state.loadingMore || state.loadMoreFailed || state.manualLoadMoreRequired || state.links.isEmpty()) {
+                                return@LaunchedEffect
+                            }
+                            snapshotFlow {
+                                val info = listState.layoutInfo
+                                val total = info.totalItemsCount
+                                val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+                                total > 0 && lastVisible >= total - 5
+                            }
+                                .distinctUntilChanged()
+                                .collect { shouldLoad ->
+                                    if (shouldLoad) viewModel.loadMore()
+                                }
+                        }
+
                         LazyColumn(
+                            state = listState,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -388,7 +424,7 @@ fun LinksScreen(
                             ),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            items(state.links, key = { it.slug }) { link ->
+                            items(state.links, key = { it.slug }, contentType = { "link" }) { link ->
                                 LinkCard(
                                     link = link,
                                     counters = link.id?.let { state.counters[it] },
@@ -408,26 +444,27 @@ fun LinksScreen(
                                 )
                             }
                             if (!state.listComplete) {
-                                item(key = "load-more") {
+                                item(key = "load-more", contentType = "load-more") {
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .padding(16.dp),
                                         contentAlignment = Alignment.Center,
                                     ) {
-                                        if (state.loadingMore) {
-                                            CircularProgressIndicator(
+                                        when {
+                                            state.loadingMore -> CircularProgressIndicator(
                                                 modifier = Modifier.size(24.dp),
                                                 strokeWidth = 2.dp,
                                             )
-                                        } else if (state.loadMoreFailed) {
-                                            TextButton(onClick = { viewModel.loadMore() }) {
+
+                                            state.loadMoreFailed -> TextButton(onClick = { viewModel.loadMore() }) {
                                                 Text(stringResource(R.string.action_retry))
                                             }
+
+                                            state.manualLoadMoreRequired -> TextButton(onClick = { viewModel.loadMore() }) {
+                                                Text(stringResource(R.string.action_load_more))
+                                            }
                                         }
-                                    }
-                                    LaunchedEffect(state.links.size, state.loadMoreFailed) {
-                                        if (!state.loadMoreFailed) viewModel.loadMore()
                                     }
                                 }
                             }
@@ -576,9 +613,14 @@ private fun LinkCard(
     onDelete: () -> Unit,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
-    val summary = link.title?.trim()?.takeIf { it.isNotEmpty() }
-        ?: link.description?.trim()?.takeIf { it.isNotEmpty() }
-        ?: link.comment?.trim()?.takeIf { it.isNotEmpty() }
+    val summary = remember(link.title, link.description, link.comment) {
+        link.title?.trim()?.takeIf { it.isNotEmpty() }
+            ?: link.description?.trim()?.takeIf { it.isNotEmpty() }
+            ?: link.comment?.trim()?.takeIf { it.isNotEmpty() }
+    }
+    val createdDate = remember(link.createdAt) { formatDate(link.createdAt) ?: "-" }
+    val expirationDate = remember(link.expiration) { link.expiration?.let { formatDate(it) ?: "-" } }
+    val displayUrl = remember(link.url) { decodeUrlForDisplay(link.url) }
 
     Card(
         onClick = onOpen,
@@ -713,11 +755,11 @@ private fun LinkCard(
                 )
                 Spacer(Modifier.width(4.dp))
                 Text(
-                    text = formatDate(link.createdAt) ?: "-",
+                    text = createdDate,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (link.expiration != null) {
+                if (expirationDate != null) {
                     VerticalDivider(
                         modifier = Modifier
                             .padding(horizontal = 8.dp)
@@ -732,7 +774,7 @@ private fun LinkCard(
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        text = formatDate(link.expiration) ?: "-",
+                        text = expirationDate,
                         style = MaterialTheme.typography.labelMedium,
                         color = if (link.isExpired) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -744,7 +786,7 @@ private fun LinkCard(
                     color = MaterialTheme.colorScheme.outlineVariant,
                 )
                 Text(
-                    text = decodeUrlForDisplay(link.url),
+                    text = displayUrl,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

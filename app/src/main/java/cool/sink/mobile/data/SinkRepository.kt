@@ -4,6 +4,9 @@ import cool.sink.mobile.R
 import cool.sink.mobile.util.UiText
 import cool.sink.mobile.util.parseSlugDefaultLength
 import java.io.IOException
+import java.util.Locale
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
@@ -42,55 +45,155 @@ class SinkRepository(
 
     /**
      * Sink's `/api/link/list` accepts a single `tag` parameter. For multi-tag queries, fetch
-     * bounded pages using the narrowest tag (ALL) or each selected tag (ANY) and aggregate locally.
+     * strictly bounded pages incrementally via [MultiTagPageState] instead of pulling every
+     * matching link up front.
      */
-    suspend fun listLinksByTags(
+    suspend fun listLinksByTagsPage(
         tags: Set<String>,
         matchMode: TagMatchMode,
         sort: String = "newest",
         status: String = "active",
+        pageSize: Int = 20,
+        pageState: MultiTagPageState? = null,
         tagCounts: List<TagCount> = emptyList(),
-    ): List<Link> {
-        if (tags.isEmpty()) return emptyList()
-        if (tags.size == 1) {
-            return collectTagPages(tag = tags.first(), sort = sort, status = status)
+    ): MultiTagPageResult {
+        if (tags.isEmpty()) {
+            return MultiTagPageResult(
+                links = emptyList(),
+                nextState = MultiTagPageState.AllTags(pivotTag = "", complete = true),
+                listComplete = true,
+            )
         }
         return when (matchMode) {
-            TagMatchMode.ALL -> {
-                val countMap = tagCounts.associate { it.name to it.count }
-                val pivotTag = tags.minByOrNull { countMap[it] ?: Int.MAX_VALUE } ?: tags.first()
-                val candidates = collectTagPages(tag = pivotTag, sort = sort, status = status)
-                filterAndSortLinksByTags(candidates, tags, TagMatchMode.ALL, sort)
-            }
-            TagMatchMode.ANY -> {
-                val merged = LinkedHashMap<String, Link>()
-                for (tag in tags) {
-                    val items = collectTagPages(tag = tag, sort = sort, status = status)
-                    items.forEach { link -> merged.putIfAbsent(link.slug, link) }
-                }
-                filterAndSortLinksByTags(merged.values.toList(), tags, TagMatchMode.ANY, sort)
-            }
+            TagMatchMode.ALL -> listAllTagsPage(
+                tags = tags,
+                sort = sort,
+                status = status,
+                pageSize = pageSize,
+                initialState = pageState as? MultiTagPageState.AllTags,
+                tagCounts = tagCounts,
+            )
+            TagMatchMode.ANY -> listAnyTagsPage(
+                tags = tags,
+                sort = sort,
+                status = status,
+                pageSize = pageSize,
+                initialState = pageState as? MultiTagPageState.AnyTags,
+            )
         }
     }
 
-    private suspend fun collectTagPages(
-        tag: String,
+    private suspend fun listAllTagsPage(
+        tags: Set<String>,
         sort: String,
         status: String,
-    ): List<Link> {
-        val all = mutableListOf<Link>()
-        var cursor: String? = null
-        var pages = 0
-        while (pages < 10) {
-            val page = wrap {
-                api().listLinks(limit = 1000, cursor = cursor, sort = sort, tag = tag, status = status)
-            }
-            all += page.links
-            pages++
-            if (page.listComplete || page.cursor.isNullOrBlank()) break
-            cursor = page.cursor
+        pageSize: Int,
+        initialState: MultiTagPageState.AllTags?,
+        tagCounts: List<TagCount>,
+    ): MultiTagPageResult {
+        val state = initialState ?: run {
+            val countMap = tagCounts.associate { it.name to it.count }
+            val pivot = tags.minByOrNull { countMap[it] ?: Int.MAX_VALUE } ?: tags.first()
+            MultiTagPageState.AllTags(pivotTag = pivot)
         }
-        return all
+        if (state.complete) {
+            return MultiTagPageResult(emptyList(), state, true)
+        }
+        val normalizedTags = tags.map { it.trim().lowercase(Locale.ROOT) }.filter { it.isNotEmpty() }.toSet()
+        val fetchLimit = (pageSize * 2).coerceIn(40, 100)
+        val collected = mutableListOf<Link>()
+        val seen = state.seenSlugs.toMutableSet()
+        var cursor = state.cursor
+        var complete = false
+        var requests = 0
+
+        while (collected.size < pageSize && !complete && requests < 3) {
+            currentCoroutineContext().ensureActive()
+            val page = wrap {
+                api().listLinks(
+                    limit = fetchLimit,
+                    cursor = cursor,
+                    sort = sort,
+                    tag = state.pivotTag,
+                    status = status,
+                )
+            }
+            requests++
+            for (link in page.links) {
+                if (link.matchesAllNormalizedTags(normalizedTags) && seen.add(link.slug)) {
+                    collected.add(link)
+                }
+            }
+            val nextCursor = page.cursor
+            if (page.listComplete || nextCursor.isNullOrBlank() || nextCursor == cursor) {
+                complete = true
+                cursor = null
+            } else {
+                cursor = nextCursor
+            }
+        }
+
+        val nextState = state.copy(cursor = cursor, complete = complete, seenSlugs = seen)
+        return MultiTagPageResult(collected, nextState, complete)
+    }
+
+    private suspend fun listAnyTagsPage(
+        tags: Set<String>,
+        sort: String,
+        status: String,
+        pageSize: Int,
+        initialState: MultiTagPageState.AnyTags?,
+    ): MultiTagPageResult {
+        val comparator = linkComparator(sort)
+        var streams = initialState?.streams ?: tags.associateWith { TagStreamState() }
+        var seen = initialState?.seenSlugs ?: emptySet()
+        val emitted = mutableListOf<Link>()
+        var rounds = 0
+
+        while (rounds < 2) {
+            val updated = streams.toMutableMap()
+            for ((tag, stream) in streams) {
+                if (stream.buffer.isEmpty() && !stream.complete) {
+                    currentCoroutineContext().ensureActive()
+                    val page = wrap {
+                        api().listLinks(
+                            limit = pageSize,
+                            cursor = stream.cursor,
+                            sort = sort,
+                            tag = tag,
+                            status = status,
+                        )
+                    }
+                    val nextCursor = page.cursor
+                    val done = page.listComplete || nextCursor.isNullOrBlank() || nextCursor == stream.cursor
+                    val sortedLinks = page.links
+                        .filterNot { it.slug in seen }
+                        .sortedWith(comparator)
+                    updated[tag] = TagStreamState(
+                        cursor = if (done) null else nextCursor,
+                        complete = done,
+                        buffer = sortedLinks,
+                    )
+                }
+            }
+            val (merged, remainingStreams, nextSeen) = mergeAnyTagStreams(
+                streams = updated,
+                seenSlugs = seen,
+                sortApiValue = sort,
+                pageSize = pageSize - emitted.size,
+            )
+            emitted.addAll(merged)
+            streams = remainingStreams
+            seen = nextSeen
+            rounds++
+
+            val allDone = streams.values.all { it.complete && it.buffer.isEmpty() }
+            if (emitted.isNotEmpty() || allDone) break
+        }
+
+        val listComplete = streams.values.all { it.complete && it.buffer.isEmpty() }
+        val nextState = MultiTagPageState.AnyTags(streams = streams, seenSlugs = seen)
+        return MultiTagPageResult(emitted, nextState, listComplete)
     }
 
     suspend fun searchLinks(query: String): List<SearchItem> {
@@ -112,12 +215,15 @@ class SinkRepository(
         val results = LinkedHashMap<String, SearchItem>()
         var cursor: String? = null
         var pages = 0
-        while (pages < 10) {
+        while (pages < 15 && results.size < 50) {
+            currentCoroutineContext().ensureActive()
             val page = wrap {
-                api().listLinks(limit = 1000, cursor = cursor, sort = "newest", status = "all")
+                api().listLinks(limit = 200, cursor = cursor, sort = "newest", status = "all")
             }
             page.links
+                .asSequence()
                 .filter { it.matchesQuery(query) }
+                .take(50 - results.size)
                 .forEach { link ->
                     results[link.slug] = SearchItem(
                         slug = link.slug,
@@ -127,8 +233,9 @@ class SinkRepository(
                     )
                 }
             pages++
-            if (page.listComplete || page.cursor == null) break
-            cursor = page.cursor
+            val nextCursor = page.cursor
+            if (page.listComplete || nextCursor.isNullOrBlank() || nextCursor == cursor) break
+            cursor = nextCursor
         }
         return results.values.toList()
     }

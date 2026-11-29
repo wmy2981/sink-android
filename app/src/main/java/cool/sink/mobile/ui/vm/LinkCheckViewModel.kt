@@ -59,13 +59,28 @@ class LinkCheckViewModel(private val repository: SinkRepository) : ViewModel() {
         val completed: Boolean = false,
         val results: List<LinkCheckResult> = emptyList(),
         val selectedTab: LinkCheckTab = LinkCheckTab.Abnormal,
+        val abnormalCount: Int = 0,
+        val okCount: Int = 0,
+        val statusGroups: List<StatusTabItem> = emptyList(),
+        val filteredResults: List<LinkCheckResult> = emptyList(),
         val error: UiText? = null,
     ) {
-        val abnormalCount: Int get() = results.count { !it.ok }
-        val okCount: Int get() = results.count { it.ok }
-        val statusGroups: List<StatusTabItem> get() = abnormalStatusCounts(results)
-        val filteredResults: List<LinkCheckResult> get() = filterCheckResults(results, selectedTab)
         val canStart: Boolean get() = !checking && !loadingCount && (totalCount == null || totalCount > 0)
+
+        fun withDerived(
+            newResults: List<LinkCheckResult> = results,
+            newTab: LinkCheckTab = selectedTab,
+        ): UiState {
+            val abnormal = newResults.count { !it.ok }
+            return copy(
+                results = newResults,
+                selectedTab = newTab,
+                abnormalCount = abnormal,
+                okCount = newResults.size - abnormal,
+                statusGroups = abnormalStatusCounts(newResults),
+                filteredResults = filterCheckResults(newResults, newTab),
+            )
+        }
     }
 
     private val _state = MutableStateFlow(UiState())
@@ -103,7 +118,7 @@ class LinkCheckViewModel(private val repository: SinkRepository) : ViewModel() {
     }
 
     fun selectTab(tab: LinkCheckTab) {
-        _state.update { it.copy(selectedTab = tab) }
+        _state.update { it.withDerived(newTab = tab) }
     }
 
     fun startCheck() {
@@ -116,10 +131,8 @@ class LinkCheckViewModel(private val repository: SinkRepository) : ViewModel() {
                     stopRequested = false,
                     wasStopped = false,
                     completed = false,
-                    results = emptyList(),
-                    selectedTab = LinkCheckTab.Abnormal,
                     error = null,
-                )
+                ).withDerived(newResults = emptyList(), newTab = LinkCheckTab.Abnormal)
             }
             try {
                 val total = runCatching { repository.countLinks(status = "all") }.getOrNull()
@@ -144,7 +157,7 @@ class LinkCheckViewModel(private val repository: SinkRepository) : ViewModel() {
                     )
                     val newItems = response.results.filter { seenSlugs.add(it.slug) }
                     _state.update { current ->
-                        current.copy(results = current.results + newItems)
+                        current.withDerived(newResults = current.results + newItems)
                     }
                     if (response.listComplete) {
                         _state.update { current ->
@@ -198,12 +211,10 @@ class LinkCheckViewModel(private val repository: SinkRepository) : ViewModel() {
         if (_state.value.checking) return
         _state.update {
             it.copy(
-                results = emptyList(),
                 wasStopped = false,
                 completed = false,
-                selectedTab = LinkCheckTab.Abnormal,
                 error = null,
-            )
+            ).withDerived(newResults = emptyList(), newTab = LinkCheckTab.Abnormal)
         }
     }
 
@@ -218,10 +229,8 @@ class LinkCheckViewModel(private val repository: SinkRepository) : ViewModel() {
                         else -> tab
                     }
                     current.copy(
-                        results = updated,
                         totalCount = current.totalCount?.let { count -> (count - 1).coerceAtLeast(0) },
-                        selectedTab = nextTab,
-                    )
+                    ).withDerived(newResults = updated, newTab = nextTab)
                 }
                 _messages.send(UiText(R.string.snackbar_deleted, listOf(slug)))
             } catch (error: SinkException) {
