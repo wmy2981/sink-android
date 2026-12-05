@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -89,7 +90,7 @@ import cool.sink.mobile.ui.components.RemoteImage
 import cool.sink.mobile.ui.components.SwitchRow
 import cool.sink.mobile.ui.components.countryLabel
 import cool.sink.mobile.ui.components.sinkTextFieldColors
-import cool.sink.mobile.ui.layout.CenteredContentBox
+import cool.sink.mobile.ui.layout.CenteredScrollableColumn
 import cool.sink.mobile.ui.layout.LocalAppWidthClass
 import cool.sink.mobile.ui.vm.LinkEditViewModel
 import cool.sink.mobile.util.applyUtmValues
@@ -270,353 +271,76 @@ fun LinkEditScreen(
                 onAction = onBack,
             )
 
-            else -> CenteredContentBox(
+            else -> CenteredScrollableColumn(
                 maxWidth = 760.dp,
                 modifier = Modifier
                     .padding(innerPadding)
                     .consumeWindowInsets(innerPadding)
                     .imePadding(),
+                contentPadding = PaddingValues(
+                    horizontal = LocalAppWidthClass.current.horizontalPadding,
+                    vertical = 8.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                val horizontalPadding = LocalAppWidthClass.current.horizontalPadding
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = horizontalPadding, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    OutlinedTextField(
-                        value = state.url,
-                        onValueChange = viewModel::onUrlChange,
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text(stringResource(R.string.field_url)) },
-                        isError = state.urlError != null,
-                        supportingText = {
-                            Text(state.urlError?.asString() ?: stringResource(R.string.field_url_hint))
-                        },
-                        minLines = 2,
-                        maxLines = 4,
-                        shape = MaterialTheme.shapes.large,
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Uri,
-                            imeAction = ImeAction.Next,
-                        ),
-                        trailingIcon = {
-                            IconButton(onClick = { showUtmDialog = true }) {
-                                Text(stringResource(R.string.utm_short), style = MaterialTheme.typography.labelMedium)
-                            }
-                        },
-                    )
-
-                    OutlinedTextField(
-                        value = state.slug,
-                        onValueChange = viewModel::onSlugChange,
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text(stringResource(R.string.field_slug)) },
-                        readOnly = state.isEdit,
-                        isError = state.slugError != null,
-                        supportingText = {
-                            Text(
-                                when {
-                                    state.slugError != null -> state.slugError?.asString().orEmpty()
-                                    state.isEdit -> stringResource(R.string.slug_locked)
-                                    else -> stringResource(R.string.slug_hint)
-                                },
-                            )
-                        },
-                        singleLine = true,
-                        shape = MaterialTheme.shapes.large,
-                        leadingIcon = { Icon(Icons.Rounded.Link, contentDescription = null) },
-                        trailingIcon = if (state.isEdit) {
-                            null
-                        } else {
-                            {
-                                Row {
-                                    IconButton(onClick = viewModel::generateRandomSlug) {
-                                        Icon(
-                                            Icons.Rounded.Shuffle,
-                                            contentDescription = stringResource(R.string.action_random_slug),
-                                        )
-                                    }
-                                    IconButton(
-                                        onClick = viewModel::generateSlugWithAi,
-                                        enabled = !state.generatingSlug,
-                                    ) {
-                                        if (state.generatingSlug) {
-                                            CircularProgressIndicator(
-                                                modifier = Modifier.size(18.dp),
-                                                strokeWidth = 2.dp,
-                                            )
-                                        } else {
-                                            Icon(
-                                                Icons.Rounded.AutoAwesome,
-                                                contentDescription = stringResource(R.string.action_generate_slug),
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        },
-                    )
-
-                    if (state.configuredDomains.isNotEmpty() || state.domain.isNotBlank()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
-                                value = state.domain,
-                                onValueChange = viewModel::onDomainChange,
-                                modifier = Modifier.fillMaxWidth(),
-                                label = { Text(stringResource(R.string.field_domain)) },
-                                placeholder = { Text(stringResource(R.string.field_domain_placeholder)) },
-                                singleLine = true,
-                                isError = state.domainError != null,
-                                supportingText = {
-                                    Text(state.domainError?.asString() ?: stringResource(R.string.field_domain_hint))
-                                },
-                                shape = MaterialTheme.shapes.large,
-                                leadingIcon = { Icon(Icons.Rounded.Language, contentDescription = null) },
-                                trailingIcon = if (state.domain.isNotEmpty()) {
-                                    {
-                                        IconButton(onClick = { viewModel.onDomainChange("") }) {
-                                            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_clear))
-                                        }
-                                    }
-                                } else {
-                                    null
-                                },
-                                keyboardOptions = KeyboardOptions(
-                                    keyboardType = KeyboardType.Uri,
-                                    imeAction = ImeAction.Next,
-                                ),
-                            )
-                            if (state.configuredDomains.isNotEmpty()) {
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    FilterChip(
-                                        selected = state.domain.isBlank(),
-                                        onClick = { viewModel.onDomainChange("") },
-                                        label = { Text(stringResource(R.string.domain_all)) },
-                                    )
-                                    state.configuredDomains.forEach { domain ->
-                                        FilterChip(
-                                            selected = state.domain.equals(domain, ignoreCase = true),
-                                            onClick = { viewModel.onDomainChange(domain) },
-                                            label = { Text(domain) },
-                                        )
-                                    }
-                                }
-                            }
+                OutlinedTextField(
+                    value = state.url,
+                    onValueChange = viewModel::onUrlChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.field_url)) },
+                    isError = state.urlError != null,
+                    supportingText = {
+                        Text(state.urlError?.asString() ?: stringResource(R.string.field_url_hint))
+                    },
+                    minLines = 2,
+                    maxLines = 4,
+                    shape = MaterialTheme.shapes.large,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Uri,
+                        imeAction = ImeAction.Next,
+                    ),
+                    trailingIcon = {
+                        IconButton(onClick = { showUtmDialog = true }) {
+                            Text(stringResource(R.string.utm_short), style = MaterialTheme.typography.labelMedium)
                         }
-                    }
+                    },
+                )
 
-                    OutlinedCard(
-                        onClick = { showDatePicker = true },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.large,
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(Icons.Rounded.CalendarMonth, contentDescription = null)
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    text = stringResource(R.string.field_expiration),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Text(
-                                    text = state.expiration?.let { stringResource(R.string.expires_at, formatDate(it) ?: "-") } ?: stringResource(R.string.expiration_none),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                )
-                            }
-                            if (state.expiration != null) {
-                                IconButton(onClick = { viewModel.onExpirationChange(null) }) {
-                                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.cd_clear_expiration))
-                                }
-                            } else {
-                                Icon(Icons.Rounded.ChevronRight, contentDescription = null)
-                            }
-                        }
-                    }
-
-                    OutlinedTextField(
-                        value = state.comment,
-                        onValueChange = viewModel::onCommentChange,
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text(stringResource(R.string.field_comment)) },
-                        minLines = 2,
-                        maxLines = 4,
-                        shape = MaterialTheme.shapes.large,
-                    )
-
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(R.string.section_tags), style = MaterialTheme.typography.titleSmall)
-
-                        if (state.tags.isNotEmpty()) {
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                state.tags.forEach { tag ->
-                                    InputChip(
-                                        selected = true,
-                                        onClick = { viewModel.removeTag(tag) },
-                                        label = { Text(tag) },
-                                        trailingIcon = {
-                                            Icon(
-                                                Icons.Rounded.Close,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(16.dp),
-                                            )
-                                        },
-                                    )
-                                }
-                            }
-                        }
-
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(
-                                value = tagInput,
-                                onValueChange = { tagInput = it },
-                                modifier = Modifier.weight(1f),
-                                label = { Text(stringResource(R.string.field_add_tag)) },
-                                singleLine = true,
-                                shape = MaterialTheme.shapes.large,
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                                keyboardActions = KeyboardActions(onDone = { submitTag() }),
-                                supportingText = { Text(stringResource(R.string.tag_limit_hint)) },
-                            )
-                            IconButton(onClick = { submitTag() }) {
-                                Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.field_add_tag))
-                            }
-                        }
-
-                        val suggestions = state.knownTags.filterNot { state.tags.contains(it) }
-                        if (suggestions.isNotEmpty()) {
-                            Text(
-                                text = stringResource(R.string.section_known_tags),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                suggestions.forEach { tag ->
-                                    FilterChip(
-                                        selected = false,
-                                        onClick = { viewModel.toggleTag(tag) },
-                                        label = { Text(tag) },
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    EditorSection(
-                        title = stringResource(R.string.section_link_settings),
-                        subtitle = stringResource(R.string.section_link_settings_hint),
-                        expanded = linkSettingsExpanded,
-                        onToggle = { linkSettingsExpanded = !linkSettingsExpanded },
-                    ) {
-                        SwitchRow(
-                            title = stringResource(R.string.field_redirect_with_query),
-                            description = stringResource(R.string.field_redirect_with_query_hint),
-                            checked = state.redirectWithQuery,
-                            onCheckedChange = viewModel::onRedirectWithQueryChange,
-                        )
-                        SwitchRow(
-                            title = stringResource(R.string.field_disable_og),
-                            description = stringResource(R.string.field_disable_og_hint),
-                            checked = state.disableOg,
-                            onCheckedChange = viewModel::onDisableOgChange,
-                        )
-                        SwitchRow(
-                            title = stringResource(R.string.field_cloaking),
-                            description = stringResource(R.string.field_cloaking_hint),
-                            checked = state.cloaking,
-                            onCheckedChange = viewModel::onCloakingChange,
-                        )
-                        SwitchRow(
-                            title = stringResource(R.string.field_proxy),
-                            description = stringResource(R.string.field_proxy_hint),
-                            checked = state.proxy,
-                            onCheckedChange = viewModel::onProxyChange,
-                        )
-                        SwitchRow(
-                            title = stringResource(R.string.field_unsafe),
-                            description = stringResource(R.string.field_unsafe_hint),
-                            checked = state.unsafe,
-                            onCheckedChange = viewModel::onUnsafeChange,
-                        )
-                        OutlinedTextField(
-                            value = state.passwordInput.orEmpty(),
-                            onValueChange = viewModel::onPasswordChange,
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text(stringResource(R.string.field_password)) },
-                            placeholder = if (state.hasStoredPassword && state.passwordInput == null && state.storedPasswordPlaceholder.isNotEmpty()) {
-                                { Text(state.storedPasswordPlaceholder) }
-                            } else {
-                                null
-                            },
-                            singleLine = true,
-                            shape = MaterialTheme.shapes.large,
-                            visualTransformation = PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Password,
-                                imeAction = ImeAction.Done,
-                            ),
-                            supportingText = {
-                                Text(
-                                    when {
-                                        state.hasStoredPassword && state.passwordInput == null ->
-                                            stringResource(R.string.password_stored_hint)
-                                        state.hasStoredPassword && state.passwordInput == "" ->
-                                            stringResource(R.string.password_clear_hint)
-                                        else -> stringResource(R.string.field_password_hint)
-                                    },
-                                )
-                            },
-                            trailingIcon = {
-                                when {
-                                    state.hasStoredPassword && state.passwordInput == null -> {
-                                        TextButton(onClick = viewModel::clearPassword) {
-                                            Text(stringResource(R.string.action_clear_password))
-                                        }
-                                    }
-                                    state.hasStoredPassword && state.passwordInput == "" -> {
-                                        TextButton(onClick = viewModel::keepStoredPassword) {
-                                            Text(stringResource(R.string.action_keep_password))
-                                        }
-                                    }
-                                }
+                OutlinedTextField(
+                    value = state.slug,
+                    onValueChange = viewModel::onSlugChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.field_slug)) },
+                    readOnly = state.isEdit,
+                    isError = state.slugError != null,
+                    supportingText = {
+                        Text(
+                            when {
+                                state.slugError != null -> state.slugError?.asString().orEmpty()
+                                state.isEdit -> stringResource(R.string.slug_locked)
+                                else -> stringResource(R.string.slug_hint)
                             },
                         )
-                    }
-
-                    EditorSection(
-                        title = stringResource(R.string.section_social),
-                        subtitle = stringResource(R.string.section_social_hint),
-                        expanded = socialExpanded,
-                        onToggle = { socialExpanded = !socialExpanded },
-                    ) {
-                        OutlinedTextField(
-                            value = state.title,
-                            onValueChange = viewModel::onTitleChange,
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text(stringResource(R.string.field_title)) },
-                            singleLine = true,
-                            shape = MaterialTheme.shapes.large,
-                            supportingText = { Text(stringResource(R.string.field_title_hint)) },
-                            trailingIcon = {
+                    },
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.large,
+                    leadingIcon = { Icon(Icons.Rounded.Link, contentDescription = null) },
+                    trailingIcon = if (state.isEdit) {
+                        null
+                    } else {
+                        {
+                            Row {
+                                IconButton(onClick = viewModel::generateRandomSlug) {
+                                    Icon(
+                                        Icons.Rounded.Shuffle,
+                                        contentDescription = stringResource(R.string.action_random_slug),
+                                    )
+                                }
                                 IconButton(
-                                    onClick = viewModel::generateSocialPreviewWithAi,
-                                    enabled = !state.generatingOg,
+                                    onClick = viewModel::generateSlugWithAi,
+                                    enabled = !state.generatingSlug,
                                 ) {
-                                    if (state.generatingOg) {
+                                    if (state.generatingSlug) {
                                         CircularProgressIndicator(
                                             modifier = Modifier.size(18.dp),
                                             strokeWidth = 2.dp,
@@ -624,288 +348,561 @@ fun LinkEditScreen(
                                     } else {
                                         Icon(
                                             Icons.Rounded.AutoAwesome,
-                                            contentDescription = stringResource(R.string.action_generate_social),
+                                            contentDescription = stringResource(R.string.action_generate_slug),
                                         )
                                     }
                                 }
-                            },
-                        )
-                        OutlinedTextField(
-                            value = state.description,
-                            onValueChange = viewModel::onDescriptionChange,
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text(stringResource(R.string.field_description)) },
-                            minLines = 2,
-                            maxLines = 4,
-                            shape = MaterialTheme.shapes.large,
-                            supportingText = { Text(stringResource(R.string.field_description_hint)) },
-                        )
+                            }
+                        }
+                    },
+                )
 
-                        val canUpload = state.slug.isNotBlank() && !state.uploadingImage
-                        Text(stringResource(R.string.field_image), style = MaterialTheme.typography.titleSmall)
-                        if (state.imagePreviewUrl != null) {
-                            Box {
-                                RemoteImage(
-                                    url = state.imagePreviewUrl.orEmpty(),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(180.dp)
-                                        .clip(MaterialTheme.shapes.medium),
-                                    contentDescription = stringResource(R.string.field_image),
-                                )
-                                if (state.uploadingImage) {
-                                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter))
-                                }
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                TextButton(
-                                    onClick = {
-                                        imagePicker.launch(
-                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                                        )
-                                    },
-                                    enabled = canUpload,
-                                ) { Text(stringResource(R.string.image_replace)) }
-                                TextButton(onClick = viewModel::clearImage) {
-                                    Text(stringResource(R.string.image_remove))
-                                }
-                            }
-                        } else {
-                            OutlinedCard(
-                                onClick = {
-                                    if (canUpload) {
-                                        imagePicker.launch(
-                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                                        )
+
+                if (state.configuredDomains.isNotEmpty() || state.domain.isNotBlank()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = state.domain,
+                            onValueChange = viewModel::onDomainChange,
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text(stringResource(R.string.field_domain)) },
+                            placeholder = { Text(stringResource(R.string.field_domain_placeholder)) },
+                            singleLine = true,
+                            isError = state.domainError != null,
+                            supportingText = {
+                                Text(state.domainError?.asString() ?: stringResource(R.string.field_domain_hint))
+                            },
+                            shape = MaterialTheme.shapes.large,
+                            leadingIcon = { Icon(Icons.Rounded.Language, contentDescription = null) },
+                            trailingIcon = if (state.domain.isNotEmpty()) {
+                                {
+                                    IconButton(onClick = { viewModel.onDomainChange("") }) {
+                                        Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_clear))
                                     }
-                                },
-                                enabled = canUpload,
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = MaterialTheme.shapes.large,
+                                }
+                            } else {
+                                null
+                            },
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Uri,
+                                imeAction = ImeAction.Next,
+                            ),
+                        )
+                        if (state.configuredDomains.isNotEmpty()) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(20.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    if (state.uploadingImage) {
-                                        CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
-                                    } else {
-                                        Icon(Icons.Rounded.AddPhotoAlternate, contentDescription = null)
-                                    }
-                                    Text(
-                                        text = stringResource(
-                                            when {
-                                                state.uploadingImage -> R.string.image_uploading
-                                                canUpload -> R.string.image_upload
-                                                else -> R.string.error_image_slug_required
-                                            },
-                                        ),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.image_upload_hint),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                FilterChip(
+                                    selected = state.domain.isBlank(),
+                                    onClick = { viewModel.onDomainChange("") },
+                                    label = { Text(stringResource(R.string.domain_all)) },
+                                )
+                                state.configuredDomains.forEach { domain ->
+                                    FilterChip(
+                                        selected = state.domain.equals(domain, ignoreCase = true),
+                                        onClick = { viewModel.onDomainChange(domain) },
+                                        label = { Text(domain) },
                                     )
                                 }
                             }
                         }
+                    }
+                }
 
-                        Spacer(Modifier.height(4.dp))
-                        Text(stringResource(R.string.field_favicon), style = MaterialTheme.typography.titleSmall)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            if (state.faviconPreviewUrl != null) {
-                                RemoteImage(
-                                    url = state.faviconPreviewUrl.orEmpty(),
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(MaterialTheme.shapes.small),
-                                    contentDescription = stringResource(R.string.field_favicon),
-                                )
-                            }
-                            OutlinedTextField(
-                                value = state.favicon,
-                                onValueChange = viewModel::onFaviconChange,
-                                modifier = Modifier.weight(1f),
-                                placeholder = { Text(stringResource(R.string.field_favicon_placeholder)) },
-                                singleLine = true,
-                                isError = state.faviconError != null,
-                                supportingText = {
-                                    Text(state.faviconError?.asString() ?: stringResource(R.string.field_favicon_hint))
-                                },
-                                shape = MaterialTheme.shapes.large,
-                                trailingIcon = if (state.favicon.isNotEmpty()) {
-                                    {
-                                        IconButton(onClick = viewModel::clearFavicon) {
-                                            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_clear))
-                                        }
-                                    }
-                                } else {
-                                    null
-                                },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+                OutlinedCard(
+                    onClick = { showDatePicker = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Rounded.CalendarMonth, contentDescription = null)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.field_expiration),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = state.expiration?.let { stringResource(R.string.expires_at, formatDate(it) ?: "-") } ?: stringResource(R.string.expiration_none),
+                                style = MaterialTheme.typography.bodyLarge,
                             )
                         }
-                        val canUploadFavicon = state.slug.isNotBlank() && !state.uploadingFavicon
-                        OutlinedButton(
-                            onClick = {
-                                faviconPicker.launch(
-                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                                )
-                            },
-                            enabled = canUploadFavicon,
-                            modifier = Modifier.fillMaxWidth(),
+                        if (state.expiration != null) {
+                            IconButton(onClick = { viewModel.onExpirationChange(null) }) {
+                                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.cd_clear_expiration))
+                            }
+                        } else {
+                            Icon(Icons.Rounded.ChevronRight, contentDescription = null)
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = state.comment,
+                    onValueChange = viewModel::onCommentChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.field_comment)) },
+                    minLines = 2,
+                    maxLines = 4,
+                    shape = MaterialTheme.shapes.large,
+                )
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.section_tags), style = MaterialTheme.typography.titleSmall)
+
+                    if (state.tags.isNotEmpty()) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            if (state.uploadingFavicon) {
-                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                Spacer(Modifier.width(8.dp))
-                                Text(stringResource(R.string.favicon_uploading))
-                            } else {
-                                Icon(Icons.Rounded.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text(stringResource(R.string.favicon_upload))
+                            state.tags.forEach { tag ->
+                                InputChip(
+                                    selected = true,
+                                    onClick = { viewModel.removeTag(tag) },
+                                    label = { Text(tag) },
+                                    trailingIcon = {
+                                        Icon(
+                                            Icons.Rounded.Close,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    },
+                                )
                             }
                         }
                     }
 
-                    EditorSection(
-                        title = stringResource(R.string.section_device),
-                        subtitle = stringResource(R.string.section_device_hint),
-                        expanded = deviceExpanded,
-                        onToggle = { deviceExpanded = !deviceExpanded },
-                    ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(
-                            value = state.google,
-                            onValueChange = viewModel::onGoogleChange,
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text(stringResource(R.string.field_google)) },
-                            placeholder = { Text("https://play.google.com/store/apps/…") },
+                            value = tagInput,
+                            onValueChange = { tagInput = it },
+                            modifier = Modifier.weight(1f),
+                            label = { Text(stringResource(R.string.field_add_tag)) },
                             singleLine = true,
-                            isError = state.googleError != null,
-                            supportingText = { Text(state.googleError?.asString() ?: "") },
                             shape = MaterialTheme.shapes.large,
-                            colors = sinkTextFieldColors(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = { submitTag() }),
+                            supportingText = { Text(stringResource(R.string.tag_limit_hint)) },
                         )
-                        OutlinedTextField(
-                            value = state.apple,
-                            onValueChange = viewModel::onAppleChange,
+                        IconButton(onClick = { submitTag() }) {
+                            Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.field_add_tag))
+                        }
+                    }
+
+                    val suggestions = state.knownTags.filterNot { state.tags.contains(it) }
+                    if (suggestions.isNotEmpty()) {
+                        Text(
+                            text = stringResource(R.string.section_known_tags),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            suggestions.forEach { tag ->
+                                FilterChip(
+                                    selected = false,
+                                    onClick = { viewModel.toggleTag(tag) },
+                                    label = { Text(tag) },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                EditorSection(
+                    title = stringResource(R.string.section_link_settings),
+                    subtitle = stringResource(R.string.section_link_settings_hint),
+                    expanded = linkSettingsExpanded,
+                    onToggle = { linkSettingsExpanded = !linkSettingsExpanded },
+                ) {
+                    SwitchRow(
+                        title = stringResource(R.string.field_redirect_with_query),
+                        description = stringResource(R.string.field_redirect_with_query_hint),
+                        checked = state.redirectWithQuery,
+                        onCheckedChange = viewModel::onRedirectWithQueryChange,
+                    )
+                    SwitchRow(
+                        title = stringResource(R.string.field_disable_og),
+                        description = stringResource(R.string.field_disable_og_hint),
+                        checked = state.disableOg,
+                        onCheckedChange = viewModel::onDisableOgChange,
+                    )
+                    SwitchRow(
+                        title = stringResource(R.string.field_cloaking),
+                        description = stringResource(R.string.field_cloaking_hint),
+                        checked = state.cloaking,
+                        onCheckedChange = viewModel::onCloakingChange,
+                    )
+                    SwitchRow(
+                        title = stringResource(R.string.field_proxy),
+                        description = stringResource(R.string.field_proxy_hint),
+                        checked = state.proxy,
+                        onCheckedChange = viewModel::onProxyChange,
+                    )
+                    SwitchRow(
+                        title = stringResource(R.string.field_unsafe),
+                        description = stringResource(R.string.field_unsafe_hint),
+                        checked = state.unsafe,
+                        onCheckedChange = viewModel::onUnsafeChange,
+                    )
+                    OutlinedTextField(
+                        value = state.passwordInput.orEmpty(),
+                        onValueChange = viewModel::onPasswordChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.field_password)) },
+                        placeholder = if (state.hasStoredPassword && state.passwordInput == null && state.storedPasswordPlaceholder.isNotEmpty()) {
+                            { Text(state.storedPasswordPlaceholder) }
+                        } else {
+                            null
+                        },
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.large,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Password,
+                            imeAction = ImeAction.Done,
+                        ),
+                        supportingText = {
+                            Text(
+                                when {
+                                    state.hasStoredPassword && state.passwordInput == null ->
+                                        stringResource(R.string.password_stored_hint)
+                                    state.hasStoredPassword && state.passwordInput == "" ->
+                                        stringResource(R.string.password_clear_hint)
+                                    else -> stringResource(R.string.field_password_hint)
+                                },
+                            )
+                        },
+                        trailingIcon = {
+                            when {
+                                state.hasStoredPassword && state.passwordInput == null -> {
+                                    TextButton(onClick = viewModel::clearPassword) {
+                                        Text(stringResource(R.string.action_clear_password))
+                                    }
+                                }
+                                state.hasStoredPassword && state.passwordInput == "" -> {
+                                    TextButton(onClick = viewModel::keepStoredPassword) {
+                                        Text(stringResource(R.string.action_keep_password))
+                                    }
+                                }
+                            }
+                        },
+                    )
+                }
+
+                EditorSection(
+                    title = stringResource(R.string.section_social),
+                    subtitle = stringResource(R.string.section_social_hint),
+                    expanded = socialExpanded,
+                    onToggle = { socialExpanded = !socialExpanded },
+                ) {
+                    OutlinedTextField(
+                        value = state.title,
+                        onValueChange = viewModel::onTitleChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.field_title)) },
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.large,
+                        supportingText = { Text(stringResource(R.string.field_title_hint)) },
+                        trailingIcon = {
+                            IconButton(
+                                onClick = viewModel::generateSocialPreviewWithAi,
+                                enabled = !state.generatingOg,
+                            ) {
+                                if (state.generatingOg) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        strokeWidth = 2.dp,
+                                    )
+                                } else {
+                                    Icon(
+                                        Icons.Rounded.AutoAwesome,
+                                        contentDescription = stringResource(R.string.action_generate_social),
+                                    )
+                                }
+                            }
+                        },
+                    )
+                    OutlinedTextField(
+                        value = state.description,
+                        onValueChange = viewModel::onDescriptionChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.field_description)) },
+                        minLines = 2,
+                        maxLines = 4,
+                        shape = MaterialTheme.shapes.large,
+                        supportingText = { Text(stringResource(R.string.field_description_hint)) },
+                    )
+
+                    val canUpload = state.slug.isNotBlank() && !state.uploadingImage
+                    Text(stringResource(R.string.field_image), style = MaterialTheme.typography.titleSmall)
+                    if (state.imagePreviewUrl != null) {
+                        Box {
+                            RemoteImage(
+                                url = state.imagePreviewUrl.orEmpty(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(180.dp)
+                                    .clip(MaterialTheme.shapes.medium),
+                                contentDescription = stringResource(R.string.field_image),
+                            )
+                            if (state.uploadingImage) {
+                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter))
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(
+                                onClick = {
+                                    imagePicker.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                                    )
+                                },
+                                enabled = canUpload,
+                            ) { Text(stringResource(R.string.image_replace)) }
+                            TextButton(onClick = viewModel::clearImage) {
+                                Text(stringResource(R.string.image_remove))
+                            }
+                        }
+                    } else {
+                        OutlinedCard(
+                            onClick = {
+                                if (canUpload) {
+                                    imagePicker.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                                    )
+                                }
+                            },
+                            enabled = canUpload,
                             modifier = Modifier.fillMaxWidth(),
-                            label = { Text(stringResource(R.string.field_apple)) },
-                            placeholder = { Text("https://apps.apple.com/app/…") },
-                            singleLine = true,
-                            isError = state.appleError != null,
-                            supportingText = { Text(state.appleError?.asString() ?: "") },
                             shape = MaterialTheme.shapes.large,
-                            colors = sinkTextFieldColors(),
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(20.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                if (state.uploadingImage) {
+                                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                                } else {
+                                    Icon(Icons.Rounded.AddPhotoAlternate, contentDescription = null)
+                                }
+                                Text(
+                                    text = stringResource(
+                                        when {
+                                            state.uploadingImage -> R.string.image_uploading
+                                            canUpload -> R.string.image_upload
+                                            else -> R.string.error_image_slug_required
+                                        },
+                                    ),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                Text(
+                                    text = stringResource(R.string.image_upload_hint),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(stringResource(R.string.field_favicon), style = MaterialTheme.typography.titleSmall)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        if (state.faviconPreviewUrl != null) {
+                            RemoteImage(
+                                url = state.faviconPreviewUrl.orEmpty(),
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(MaterialTheme.shapes.small),
+                                contentDescription = stringResource(R.string.field_favicon),
+                            )
+                        }
+                        OutlinedTextField(
+                            value = state.favicon,
+                            onValueChange = viewModel::onFaviconChange,
+                            modifier = Modifier.weight(1f),
+                            placeholder = { Text(stringResource(R.string.field_favicon_placeholder)) },
+                            singleLine = true,
+                            isError = state.faviconError != null,
+                            supportingText = {
+                                Text(state.faviconError?.asString() ?: stringResource(R.string.field_favicon_hint))
+                            },
+                            shape = MaterialTheme.shapes.large,
+                            trailingIcon = if (state.favicon.isNotEmpty()) {
+                                {
+                                    IconButton(onClick = viewModel::clearFavicon) {
+                                        Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_clear))
+                                    }
+                                }
+                            } else {
+                                null
+                            },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
                         )
                     }
-
-                    EditorSection(
-                        title = stringResource(R.string.section_geo),
-                        subtitle = stringResource(R.string.section_geo_hint),
-                        expanded = geoExpanded,
-                        onToggle = { geoExpanded = !geoExpanded },
-                    ) {
-                        state.geo.forEachIndexed { index, rule ->
-                            OutlinedCard(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = MaterialTheme.shapes.medium,
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        OutlinedButton(
-                                            onClick = { countryPickerIndex = index },
-                                            modifier = Modifier.weight(1f),
-                                        ) {
-                                            Text(
-                                                text = if (rule.country.isBlank()) {
-                                                    stringResource(R.string.geo_pick_country)
-                                                } else {
-                                                    countryLabel(rule.country)
-                                                },
-                                            )
-                                        }
-                                        IconButton(onClick = { viewModel.removeGeoRule(index) }) {
-                                            Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.action_remove))
-                                        }
-                                    }
-                                    OutlinedTextField(
-                                        value = rule.url,
-                                        onValueChange = { viewModel.updateGeoUrl(index, it) },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        label = { Text(stringResource(R.string.field_url)) },
-                                        placeholder = { Text("https://…") },
-                                        singleLine = true,
-                                        shape = MaterialTheme.shapes.medium,
-                                        colors = sinkTextFieldColors(),
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
-                                    )
-                                }
-                            }
-                        }
-                        if (state.geoError != null) {
-                            Text(
-                                text = state.geoError?.asString().orEmpty(),
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall,
+                    val canUploadFavicon = state.slug.isNotBlank() && !state.uploadingFavicon
+                    OutlinedButton(
+                        onClick = {
+                            faviconPicker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
                             )
-                        }
-                        OutlinedButton(
-                            onClick = viewModel::addGeoRule,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(R.string.geo_add_rule))
-                        }
-                    }
-
-                    Surface(
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        },
+                        enabled = canUploadFavicon,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Row(
-                            modifier = Modifier.padding(14.dp),
-                            verticalAlignment = Alignment.Top,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Info,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Text(
-                                text = stringResource(R.string.editor_note),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                        if (state.uploadingFavicon) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.favicon_uploading))
+                        } else {
+                            Icon(Icons.Rounded.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.favicon_upload))
                         }
                     }
+                }
 
-                    if (state.error != null) {
+                EditorSection(
+                    title = stringResource(R.string.section_device),
+                    subtitle = stringResource(R.string.section_device_hint),
+                    expanded = deviceExpanded,
+                    onToggle = { deviceExpanded = !deviceExpanded },
+                ) {
+                    OutlinedTextField(
+                        value = state.google,
+                        onValueChange = viewModel::onGoogleChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.field_google)) },
+                        placeholder = { Text("https://play.google.com/store/apps/…") },
+                        singleLine = true,
+                        isError = state.googleError != null,
+                        supportingText = { Text(state.googleError?.asString() ?: "") },
+                        shape = MaterialTheme.shapes.large,
+                        colors = sinkTextFieldColors(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
+                    )
+                    OutlinedTextField(
+                        value = state.apple,
+                        onValueChange = viewModel::onAppleChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.field_apple)) },
+                        placeholder = { Text("https://apps.apple.com/app/…") },
+                        singleLine = true,
+                        isError = state.appleError != null,
+                        supportingText = { Text(state.appleError?.asString() ?: "") },
+                        shape = MaterialTheme.shapes.large,
+                        colors = sinkTextFieldColors(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+                    )
+                }
+
+                EditorSection(
+                    title = stringResource(R.string.section_geo),
+                    subtitle = stringResource(R.string.section_geo_hint),
+                    expanded = geoExpanded,
+                    onToggle = { geoExpanded = !geoExpanded },
+                ) {
+                    state.geo.forEachIndexed { index, rule ->
+                        OutlinedCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.medium,
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    OutlinedButton(
+                                        onClick = { countryPickerIndex = index },
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        Text(
+                                            text = if (rule.country.isBlank()) {
+                                                stringResource(R.string.geo_pick_country)
+                                            } else {
+                                                countryLabel(rule.country)
+                                            },
+                                        )
+                                    }
+                                    IconButton(onClick = { viewModel.removeGeoRule(index) }) {
+                                        Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.action_remove))
+                                    }
+                                }
+                                OutlinedTextField(
+                                    value = rule.url,
+                                    onValueChange = { viewModel.updateGeoUrl(index, it) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = { Text(stringResource(R.string.field_url)) },
+                                    placeholder = { Text("https://…") },
+                                    singleLine = true,
+                                    shape = MaterialTheme.shapes.medium,
+                                    colors = sinkTextFieldColors(),
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+                                )
+                            }
+                        }
+                    }
+                    if (state.geoError != null) {
                         Text(
-                            text = state.error?.asString().orEmpty(),
+                            text = state.geoError?.asString().orEmpty(),
                             color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodySmall,
                         )
                     }
-
-                    Spacer(Modifier.size(24.dp))
+                    OutlinedButton(
+                        onClick = viewModel::addGeoRule,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.geo_add_rule))
+                    }
                 }
+
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Info,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = stringResource(R.string.editor_note),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                if (state.error != null) {
+                    Text(
+                        text = state.error?.asString().orEmpty(),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+
+                Spacer(Modifier.size(24.dp))
             }
         }
     }
