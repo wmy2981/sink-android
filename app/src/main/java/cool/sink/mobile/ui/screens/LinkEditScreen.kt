@@ -40,14 +40,15 @@ import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
@@ -88,7 +89,9 @@ import cool.sink.mobile.ui.components.CountryPickerDialog
 import cool.sink.mobile.ui.components.EditorSection
 import cool.sink.mobile.ui.components.EmptyState
 import cool.sink.mobile.ui.components.RemoteImage
+import cool.sink.mobile.ui.components.SinkLoadingIndicator
 import cool.sink.mobile.ui.components.SwitchRow
+import cool.sink.mobile.ui.components.sinkTopAppBarColors
 import cool.sink.mobile.ui.components.countryLabel
 import cool.sink.mobile.ui.components.sinkTextFieldColors
 import cool.sink.mobile.ui.layout.CenteredScrollableColumn
@@ -106,7 +109,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LinkEditScreen(
     repository: SinkRepository,
@@ -232,6 +235,7 @@ fun LinkEditScreen(
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = sinkTopAppBarColors(),
                 title = { Text(if (state.isEdit) stringResource(R.string.edit_title) else stringResource(R.string.create_title)) },
                 navigationIcon = {
                     IconButton(onClick = ::requestBack) {
@@ -240,11 +244,10 @@ fun LinkEditScreen(
                 },
                 actions = {
                     if (state.saving) {
-                        CircularProgressIndicator(
+                        SinkLoadingIndicator(
                             modifier = Modifier
                                 .padding(end = 16.dp)
-                                .size(22.dp),
-                            strokeWidth = 2.dp,
+                                .size(26.dp),
                         )
                     } else {
                         TextButton(onClick = { haptics.confirm(); viewModel.save() }, enabled = !state.loading) {
@@ -257,12 +260,14 @@ fun LinkEditScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
         when {
-            state.loading -> EmptyState(
-                icon = Icons.Rounded.Link,
-                title = stringResource(R.string.edit_loading_title),
-                subtitle = stringResource(R.string.edit_loading_subtitle),
-                modifier = Modifier.padding(innerPadding),
-            )
+            state.loading -> Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                contentAlignment = Alignment.Center,
+            ) {
+                SinkLoadingIndicator(contained = true)
+            }
 
             state.loadFailed -> EmptyState(
                 icon = Icons.Rounded.ErrorOutline,
@@ -343,10 +348,7 @@ fun LinkEditScreen(
                                     enabled = !state.generatingSlug,
                                 ) {
                                     if (state.generatingSlug) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(18.dp),
-                                            strokeWidth = 2.dp,
-                                        )
+                                        SinkLoadingIndicator(modifier = Modifier.size(22.dp))
                                     } else {
                                         Icon(
                                             Icons.Rounded.AutoAwesome,
@@ -618,10 +620,7 @@ fun LinkEditScreen(
                                 enabled = !state.generatingOg,
                             ) {
                                 if (state.generatingOg) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(18.dp),
-                                        strokeWidth = 2.dp,
-                                    )
+                                    SinkLoadingIndicator(modifier = Modifier.size(22.dp))
                                 } else {
                                     Icon(
                                         Icons.Rounded.AutoAwesome,
@@ -655,7 +654,7 @@ fun LinkEditScreen(
                                 contentDescription = stringResource(R.string.field_image),
                             )
                             if (state.uploadingImage) {
-                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter))
+                                LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter))
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -692,7 +691,7 @@ fun LinkEditScreen(
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 if (state.uploadingImage) {
-                                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                                    SinkLoadingIndicator(modifier = Modifier.size(32.dp))
                                 } else {
                                     Icon(Icons.Rounded.AddPhotoAlternate, contentDescription = null)
                                 }
@@ -764,7 +763,7 @@ fun LinkEditScreen(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         if (state.uploadingFavicon) {
-                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            SinkLoadingIndicator(modifier = Modifier.size(22.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(stringResource(R.string.favicon_uploading))
                         } else {
