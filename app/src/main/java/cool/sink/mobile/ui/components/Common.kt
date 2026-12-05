@@ -62,11 +62,14 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -84,6 +87,8 @@ import cool.sink.mobile.R
 import cool.sink.mobile.ui.rememberAppHaptics
 import cool.sink.mobile.util.generateQrCode
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -134,7 +139,7 @@ fun SinkSwitch(
 
 /**
  * Pull-to-refresh container using Material 3's native IndicatorBox paired with
- * CircularWavyProgressIndicator for a clean, smooth MD3 Expressive refresh motion.
+ * CircularWavyProgressIndicator and Android-native threshold/release haptics.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -145,9 +150,28 @@ fun SinkPullToRefreshBox(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val state = rememberPullToRefreshState()
+    val haptics = rememberAppHaptics()
+    val refreshingState by rememberUpdatedState(isRefreshing)
+    LaunchedEffect(state) {
+        snapshotFlow { state.distanceFraction >= 1f }
+            .distinctUntilChanged()
+            .drop(1)
+            .collect { reachedThreshold ->
+                if (!refreshingState) {
+                    if (reachedThreshold) {
+                        haptics.thresholdActivate()
+                    } else {
+                        haptics.thresholdDeactivate()
+                    }
+                }
+            }
+    }
     PullToRefreshBox(
         isRefreshing = isRefreshing,
-        onRefresh = onRefresh,
+        onRefresh = {
+            haptics.confirm()
+            onRefresh()
+        },
         modifier = modifier,
         state = state,
         indicator = {

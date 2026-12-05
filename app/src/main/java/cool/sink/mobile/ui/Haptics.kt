@@ -40,7 +40,27 @@ class AppHaptics(private val view: View) {
         view.performHapticFeedback(constant)
     }
 
-    /** Positive confirmation pulse for save, copy, connect, export, and AI generation. */
+    /** Threshold crossed during a drag gesture such as pull-to-refresh (API 34+, fallback tick). */
+    fun thresholdActivate() {
+        val constant = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE
+        } else {
+            HapticFeedbackConstants.CLOCK_TICK
+        }
+        view.performHapticFeedback(constant)
+    }
+
+    /** Drag gesture returned below activation threshold before release (API 34+, fallback tick). */
+    fun thresholdDeactivate() {
+        val constant = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            HapticFeedbackConstants.GESTURE_THRESHOLD_DEACTIVATE
+        } else {
+            HapticFeedbackConstants.CLOCK_TICK
+        }
+        view.performHapticFeedback(constant)
+    }
+
+    /** Positive confirmation pulse for save, copy, connect, export, refresh, and AI generation. */
     fun confirm() {
         val constant = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             HapticFeedbackConstants.CONFIRM
