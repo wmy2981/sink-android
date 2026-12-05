@@ -4,9 +4,12 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -156,7 +159,7 @@ fun clearFaviconCache() {
 /**
  * Circular site icon for a link, preferring any per-link custom favicon and falling back
  * to `favicon.domain.pizza` (matching the upstream Sink v0.3.2+ web dashboard).
- * The local bolt is shown while loading and when the icon cannot be fetched.
+ * The local bolt is shown while loading and smoothly crossfades when the icon loads.
  */
 @Composable
 fun LinkFavicon(
@@ -187,31 +190,37 @@ fun LinkFavicon(
         value = if (faviconUrl == null) null else FaviconLoader.load(faviconUrl)
     }
 
-    val current = bitmap
-    if (current == null) {
-        Box(
-            modifier = modifier
-                .size(size)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.onSurface),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Bolt,
+    Crossfade(
+        targetState = bitmap,
+        animationSpec = tween(220),
+        modifier = modifier.size(size),
+        label = "link-favicon",
+    ) { current ->
+        if (current == null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.secondaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Bolt,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.size(size * 0.55f),
+                )
+            }
+        } else {
+            Image(
+                bitmap = current,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.surface,
-                modifier = Modifier.size(size * 0.55f),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                contentScale = ContentScale.Crop,
             )
         }
-    } else {
-        Image(
-            bitmap = current,
-            contentDescription = null,
-            modifier = modifier
-                .size(size)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-            contentScale = ContentScale.Crop,
-        )
     }
 }

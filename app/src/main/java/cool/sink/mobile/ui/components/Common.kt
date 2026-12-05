@@ -5,6 +5,10 @@ import android.graphics.Color as AndroidColor
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -27,10 +31,14 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -59,6 +67,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cool.sink.mobile.R
+import cool.sink.mobile.ui.rememberAppHaptics
 import cool.sink.mobile.util.generateQrCode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -88,18 +97,20 @@ fun sinkTextFieldColors(
 
 @Composable
 fun SinkLogo(size: Dp = 56.dp, modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .size(size)
-            .background(MaterialTheme.colorScheme.primary, CircleShape),
-        contentAlignment = Alignment.Center,
+    Surface(
+        modifier = modifier.size(size),
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+        tonalElevation = 2.dp,
     ) {
-        Icon(
-            imageVector = Icons.Rounded.Bolt,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onPrimary,
-            modifier = Modifier.size(size * 0.48f),
-        )
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = Icons.Rounded.Bolt,
+                contentDescription = null,
+                modifier = Modifier.size(size * 0.48f),
+            )
+        }
     }
 }
 
@@ -112,24 +123,26 @@ fun EmptyState(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
 ) {
+    val haptics = rememberAppHaptics()
     Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 32.dp, vertical = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(
-            modifier = Modifier
-                .size(72.dp)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
-            contentAlignment = Alignment.Center,
+        Surface(
+            modifier = Modifier.size(72.dp),
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(32.dp),
-            )
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(32.dp),
+                )
+            }
         }
         Spacer(Modifier.height(20.dp))
         Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
@@ -142,7 +155,14 @@ fun EmptyState(
         )
         if (actionLabel != null && onAction != null) {
             Spacer(Modifier.height(20.dp))
-            Button(onClick = onAction) { Text(actionLabel) }
+            FilledTonalButton(
+                onClick = {
+                    haptics.tap()
+                    onAction()
+                },
+            ) {
+                Text(actionLabel)
+            }
         }
     }
 }
@@ -194,20 +214,45 @@ fun ConfirmDialog(
     title: String,
     message: String,
     confirmLabel: String = stringResource(R.string.action_delete),
+    icon: ImageVector = Icons.Rounded.WarningAmber,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val haptics = rememberAppHaptics()
     AlertDialog(
         onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error,
+            )
+        },
         title = { Text(title) },
         text = { Text(message) },
         confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(confirmLabel, color = MaterialTheme.colorScheme.error)
+            Button(
+                onClick = {
+                    haptics.reject()
+                    onConfirm()
+                },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                ),
+            ) {
+                Text(confirmLabel)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            TextButton(
+                onClick = {
+                    haptics.tap()
+                    onDismiss()
+                },
+            ) {
+                Text(stringResource(R.string.action_cancel))
+            }
         },
     )
 }
@@ -224,6 +269,7 @@ private val qrColorPresets = listOf(
 @Composable
 fun QrCodeDialog(text: String, onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val haptics = rememberAppHaptics()
     val scope = rememberCoroutineScope()
     var selectedColor by remember { mutableIntStateOf(AndroidColor.BLACK) }
     val bitmap = remember(text, selectedColor) {
@@ -246,6 +292,7 @@ fun QrCodeDialog(text: String, onDismiss: () -> Unit) {
                     } == true
                 }.getOrDefault(false)
             }
+            if (saved) haptics.confirm() else haptics.reject()
             val messageRes = if (saved) R.string.qr_code_saved else R.string.qr_code_save_failed
             Toast.makeText(context, context.getString(messageRes), Toast.LENGTH_SHORT).show()
         }
@@ -253,6 +300,13 @@ fun QrCodeDialog(text: String, onDismiss: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                imageVector = Icons.Rounded.QrCode2,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+            )
+        },
         title = { Text(stringResource(R.string.qr_code_title)) },
         text = {
             Column(
@@ -261,8 +315,9 @@ fun QrCodeDialog(text: String, onDismiss: () -> Unit) {
             ) {
                 if (bitmap != null) {
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = MaterialTheme.shapes.large,
                         color = Color.White,
+                        tonalElevation = 1.dp,
                         modifier = Modifier.padding(4.dp),
                     ) {
                         Image(
@@ -273,7 +328,7 @@ fun QrCodeDialog(text: String, onDismiss: () -> Unit) {
                                 .padding(10.dp),
                         )
                     }
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(14.dp))
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -281,21 +336,31 @@ fun QrCodeDialog(text: String, onDismiss: () -> Unit) {
                         qrColorPresets.forEach { preset ->
                             val argb = preset.toArgb()
                             val isSelected = selectedColor == argb
+                            val borderWidth by animateDpAsState(
+                                targetValue = if (isSelected) 2.5.dp else 1.dp,
+                                animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                                label = "qr-swatch-border",
+                            )
+                            val borderColor by animateColorAsState(
+                                targetValue = if (isSelected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant
+                                },
+                                label = "qr-swatch-color",
+                            )
                             Box(
                                 modifier = Modifier
-                                    .size(28.dp)
+                                    .size(30.dp)
                                     .clip(CircleShape)
                                     .background(preset)
-                                    .border(
-                                        width = if (isSelected) 2.5.dp else 1.dp,
-                                        color = if (isSelected) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.outlineVariant
-                                        },
-                                        shape = CircleShape,
-                                    )
-                                    .clickable { selectedColor = argb },
+                                    .border(borderWidth, borderColor, CircleShape)
+                                    .clickable {
+                                        if (!isSelected) {
+                                            haptics.tick()
+                                            selectedColor = argb
+                                        }
+                                    },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (isSelected) {
@@ -323,7 +388,12 @@ fun QrCodeDialog(text: String, onDismiss: () -> Unit) {
         },
         dismissButton = if (bitmap != null) {
             {
-                OutlinedButton(onClick = { saveLauncher.launch("qr_$slugPart.png") }) {
+                OutlinedButton(
+                    onClick = {
+                        haptics.tap()
+                        saveLauncher.launch("qr_$slugPart.png")
+                    },
+                ) {
                     Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.qr_code_save))
@@ -333,7 +403,14 @@ fun QrCodeDialog(text: String, onDismiss: () -> Unit) {
             null
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
+            TextButton(
+                onClick = {
+                    haptics.tap()
+                    onDismiss()
+                },
+            ) {
+                Text(stringResource(R.string.action_close))
+            }
         },
     )
 }
@@ -344,6 +421,7 @@ fun ErrorBannerCard(
     onRetry: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val haptics = rememberAppHaptics()
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
@@ -370,7 +448,12 @@ fun ErrorBannerCard(
                 modifier = Modifier.weight(1f),
             )
             if (onRetry != null) {
-                TextButton(onClick = onRetry) {
+                TextButton(
+                    onClick = {
+                        haptics.tap()
+                        onRetry()
+                    },
+                ) {
                     Text(
                         text = stringResource(R.string.action_retry),
                         color = MaterialTheme.colorScheme.onErrorContainer,
