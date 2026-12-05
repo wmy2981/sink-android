@@ -10,14 +10,20 @@ import cool.sink.mobile.util.datePickerMillis
 import cool.sink.mobile.util.decodeUrlForDisplay
 import cool.sink.mobile.util.endOfDayEpochSeconds
 import cool.sink.mobile.util.faviconUrlForHost
+import cool.sink.mobile.util.formatMaskedLinkPasswordPlaceholder
 import cool.sink.mobile.util.hostOfLink
 import cool.sink.mobile.util.isMaskedLinkPassword
+import cool.sink.mobile.util.isValidFaviconUrl
 import cool.sink.mobile.util.isValidHttpUrl
+import cool.sink.mobile.util.normalizeDomain
 import cool.sink.mobile.util.normalizeTag
+import cool.sink.mobile.util.parseConfiguredDomains
 import cool.sink.mobile.util.parseSlugDefaultLength
 import cool.sink.mobile.util.parseUtmValues
 import cool.sink.mobile.util.randomSlug
 import cool.sink.mobile.util.resolveAssetUrl
+import cool.sink.mobile.util.shortLinkDisplay
+import cool.sink.mobile.util.shortLinkUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -131,7 +137,7 @@ class FormatsTest {
         assertEquals("blog.csdn.net", hostOfLink("https://blog.csdn.net/cxrsdn/article/details/1"))
         assertNull(hostOfLink("not a url"))
         assertEquals(
-            "https://unavatar.webp.se/github.com?fallback=https://sink.cool/icon.png",
+            "https://favicon.domain.pizza/github.com?large=true",
             faviconUrlForHost("github.com"),
         )
     }
@@ -162,5 +168,46 @@ class FormatsTest {
 
         val anyMode = filterAndSortLinksByTags(links, setOf("work", "docs"), TagMatchMode.ANY, "newest")
         assertEquals(listOf("a", "b", "c"), anyMode.map { it.slug })
+    }
+
+    @Test
+    fun `domains are normalized and short links respect custom domains`() {
+        assertEquals("s.example.com", normalizeDomain(" https://S.Example.COM/path "))
+        assertEquals("short.io", normalizeDomain("short.io"))
+        assertNull(normalizeDomain(""))
+        assertNull(normalizeDomain("not a domain!"))
+
+        assertEquals(
+            "https://s.example.com/demo",
+            shortLinkUrl("https://sink.example.com/", "demo", "s.example.com"),
+        )
+        assertEquals(
+            "https://sink.example.com/demo",
+            shortLinkUrl("https://sink.example.com/", "demo", null),
+        )
+        assertEquals("s.example.com/demo", shortLinkDisplay("sink.example.com", "demo", "s.example.com"))
+        assertEquals("sink.example.com/demo", shortLinkDisplay("sink.example.com", "demo", null))
+    }
+
+    @Test
+    fun `configured domains are parsed from nuxt payload`() {
+        val html = """<script>window.__NUXT__={};window.__NUXT__.config={public:{domains:"s.example.com, https://Short.IO/ ",slugDefaultLength:"6"}}</script>"""
+        assertEquals(listOf("s.example.com", "short.io"), parseConfiguredDomains(html))
+        assertEquals(emptyList<String>(), parseConfiguredDomains("<html></html>"))
+    }
+
+    @Test
+    fun `favicon url accepts http urls and relative asset paths`() {
+        assertTrue(isValidFaviconUrl("https://cdn.example.com/icon.png"))
+        assertTrue(isValidFaviconUrl("/_assets/images/favicon/abc.png"))
+        assertFalse(isValidFaviconUrl("ftp://cdn.example.com/icon.png"))
+        assertFalse(isValidFaviconUrl("not-a-url"))
+    }
+
+    @Test
+    fun `masked password placeholder strips prefix and falls back`() {
+        assertEquals("•••abc", formatMaskedLinkPasswordPlaceholder("__SINK_MASKED__•••abc"))
+        assertEquals("••••••••", formatMaskedLinkPasswordPlaceholder("__SINK_MASKED__"))
+        assertEquals("••••••••", formatMaskedLinkPasswordPlaceholder(null))
     }
 }

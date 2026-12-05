@@ -80,4 +80,21 @@ class ImportExportTest {
         assertEquals(0, merged.successItems.single().index)
         assertEquals(27, merged.failedItems.single().index)
     }
+
+    @Test
+    fun `parseAndValidateImportJson accepts bare link arrays and optional version`() {
+        val bareArray = parseAndValidateImportJson(
+            """[{"slug":"demo","url":"https://example.com","domain":"s.example.com"}]""",
+        )
+        assertTrue(bareArray is ImportParseResult.Valid)
+        val validArray = (bareArray as ImportParseResult.Valid).data
+        assertEquals(1, validArray.links.size)
+        assertEquals("s.example.com", validArray.links.single().domain)
+
+        val noVersion = parseAndValidateImportJson(
+            """{"links":[{"slug":"demo","url":"https://example.com"}]}""",
+        )
+        assertTrue(noVersion is ImportParseResult.Valid)
+        assertEquals(1, (noVersion as ImportParseResult.Valid).data.links.size)
+    }
 }

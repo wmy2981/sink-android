@@ -1,6 +1,7 @@
 package cool.sink.mobile
 
 import cool.sink.mobile.data.CreateLinkPayload
+import cool.sink.mobile.data.DeleteLinkPayload
 import cool.sink.mobile.data.EditLinkPayload
 import cool.sink.mobile.data.Link
 import kotlinx.serialization.json.Json
@@ -63,5 +64,51 @@ class LinkPayloadTest {
         assertFalse(body.containsKey("cloaking"))
         assertFalse(body.containsKey("tags"))
         assertNull(body["image"])
+    }
+
+    @Test
+    fun `payloads serialize Sink 0_3_4 domain, favicon, disableOg, and deleteAssets fields`() {
+        val create = CreateLinkPayload(
+            url = "https://example.com",
+            domain = "s.example.com",
+            favicon = "/_assets/images/favicon/a.png",
+            disableOg = true,
+        )
+        val createObj = json.encodeToJsonElement(CreateLinkPayload.serializer(), create).jsonObject
+        assertEquals("s.example.com", createObj["domain"]?.jsonPrimitive?.content)
+        assertEquals("/_assets/images/favicon/a.png", createObj["favicon"]?.jsonPrimitive?.content)
+        assertEquals("true", createObj["disableOg"]?.jsonPrimitive?.content)
+
+        val edit = EditLinkPayload.from(
+            original = Link(slug = "demo", url = "https://example.com", domain = "old.example.com"),
+            url = "https://example.com/new",
+            comment = null,
+            expiration = null,
+            title = null,
+            description = null,
+            image = null,
+            apple = null,
+            google = null,
+            cloaking = null,
+            redirectWithQuery = null,
+            proxy = null,
+            unsafe = null,
+            password = null,
+            geo = null,
+            tags = null,
+            domain = "s.example.com",
+            favicon = "https://cdn.example.com/icon.png",
+            disableOg = false,
+        )
+        val editObj = json.encodeToJsonElement(EditLinkPayload.serializer(), edit).jsonObject
+        assertEquals("s.example.com", editObj["domain"]?.jsonPrimitive?.content)
+        assertEquals("https://cdn.example.com/icon.png", editObj["favicon"]?.jsonPrimitive?.content)
+        assertEquals("false", editObj["disableOg"]?.jsonPrimitive?.content)
+        assertFalse(editObj.containsKey("redirectWithQuery"))
+
+        val delete = DeleteLinkPayload(slug = "demo", deleteAssets = true)
+        val deleteObj = json.encodeToJsonElement(DeleteLinkPayload.serializer(), delete).jsonObject
+        assertEquals("demo", deleteObj["slug"]?.jsonPrimitive?.content)
+        assertEquals("true", deleteObj["deleteAssets"]?.jsonPrimitive?.content)
     }
 }
