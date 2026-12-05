@@ -71,6 +71,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import cool.sink.mobile.R
 import cool.sink.mobile.data.SinkRepository
 import cool.sink.mobile.ui.asString
+import cool.sink.mobile.ui.rememberAppHaptics
 import cool.sink.mobile.ui.components.ConfirmDialog
 import cool.sink.mobile.ui.components.DateRangeSelector
 import cool.sink.mobile.ui.components.ErrorBannerCard
@@ -99,6 +100,7 @@ fun MigrateScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
     val widthClass = LocalAppWidthClass.current
+    val haptics = rememberAppHaptics()
 
     var pendingSaveFile by remember { mutableStateOf<PendingSaveFile?>(null) }
     var showForceMigrationDialog by remember { mutableStateOf(false) }
@@ -220,7 +222,7 @@ fun MigrateScreen(
                             exportedCount = state.exportedCount,
                             enabled = !busy,
                             isPrimary = true,
-                            onClick = { viewModel.exportLinks(ExportStatus.ALL) },
+                            onClick = { haptics.confirm(); viewModel.exportLinks(ExportStatus.ALL) },
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ExportButton(
@@ -230,7 +232,7 @@ fun MigrateScreen(
                                 enabled = !busy,
                                 isPrimary = false,
                                 modifier = Modifier.weight(1f),
-                                onClick = { viewModel.exportLinks(ExportStatus.ACTIVE) },
+                                onClick = { haptics.tap(); viewModel.exportLinks(ExportStatus.ACTIVE) },
                             )
                             ExportButton(
                                 label = stringResource(R.string.migrate_export_expired),
@@ -239,7 +241,7 @@ fun MigrateScreen(
                                 enabled = !busy,
                                 isPrimary = false,
                                 modifier = Modifier.weight(1f),
-                                onClick = { viewModel.exportLinks(ExportStatus.EXPIRED) },
+                                onClick = { haptics.tap(); viewModel.exportLinks(ExportStatus.EXPIRED) },
                             )
                         }
                         state.pendingLinksJson?.let { file ->
@@ -315,7 +317,7 @@ fun MigrateScreen(
                             )
                         }
                         Button(
-                            onClick = viewModel::startImport,
+                            onClick = { haptics.confirm(); viewModel.startImport() },
                             enabled = !state.importing,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
@@ -378,7 +380,7 @@ fun MigrateScreen(
                         onSlugsChange = viewModel::onAccessSlugsChange,
                     )
                     Button(
-                        onClick = viewModel::exportAccessLogs,
+                        onClick = { haptics.confirm(); viewModel.exportAccessLogs() },
                         enabled = !state.exportingAccess,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -430,7 +432,7 @@ fun MigrateScreen(
                         }
                     }
                     Button(
-                        onClick = viewModel::runBackup,
+                        onClick = { haptics.confirm(); viewModel.runBackup() },
                         enabled = !state.backingUp,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -538,7 +540,7 @@ fun MigrateScreen(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
-                            onClick = { viewModel.runMigration(force = false) },
+                            onClick = { haptics.confirm(); viewModel.runMigration(force = false) },
                             enabled = !state.migrationLoading && !state.migrationRunning && !state.migrationCompleted,
                             modifier = Modifier.weight(1f),
                         ) {
@@ -549,7 +551,7 @@ fun MigrateScreen(
                             )
                         }
                         OutlinedButton(
-                            onClick = { showForceMigrationDialog = true },
+                            onClick = { haptics.reject(); showForceMigrationDialog = true },
                             enabled = !state.migrationLoading && !state.migrationRunning,
                             modifier = Modifier.weight(1f),
                         ) {

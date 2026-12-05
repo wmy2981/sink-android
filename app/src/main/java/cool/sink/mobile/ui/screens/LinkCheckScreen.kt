@@ -78,6 +78,7 @@ import cool.sink.mobile.ui.components.EmptyState
 import cool.sink.mobile.ui.components.ErrorBannerCard
 import cool.sink.mobile.ui.layout.CenteredContentBox
 import cool.sink.mobile.ui.layout.LocalAppWidthClass
+import cool.sink.mobile.ui.rememberAppHaptics
 import cool.sink.mobile.ui.rememberOpenUrl
 import cool.sink.mobile.ui.vm.LinkCheckTab
 import cool.sink.mobile.ui.vm.LinkCheckViewModel
@@ -97,6 +98,7 @@ fun LinkCheckScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val openUrl = rememberOpenUrl()
+    val haptics = rememberAppHaptics()
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
@@ -180,7 +182,7 @@ fun LinkCheckScreen(
                             }
                             Slider(
                                 value = state.batchSize.toFloat(),
-                                onValueChange = { viewModel.setBatchSize(it.roundToInt()) },
+                                onValueChange = { val next = it.roundToInt(); if (next != state.batchSize) { haptics.tick(); viewModel.setBatchSize(next) } },
                                 valueRange = 1f..10f,
                                 steps = 8,
                                 enabled = !state.checking,
@@ -196,7 +198,7 @@ fun LinkCheckScreen(
                             }
                             Slider(
                                 value = state.timeoutSeconds.toFloat(),
-                                onValueChange = { viewModel.setTimeoutSeconds(it.roundToInt()) },
+                                onValueChange = { val next = it.roundToInt(); if (next != state.timeoutSeconds) { haptics.tick(); viewModel.setTimeoutSeconds(next) } },
                                 valueRange = 1f..30f,
                                 enabled = !state.checking,
                             )
@@ -253,7 +255,7 @@ fun LinkCheckScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             if (state.checking) {
                                 OutlinedButton(
-                                    onClick = viewModel::stopCheck,
+                                    onClick = { haptics.reject(); viewModel.stopCheck() },
                                     enabled = !state.stopRequested,
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
@@ -267,7 +269,7 @@ fun LinkCheckScreen(
                                 }
                             } else {
                                 Button(
-                                    onClick = viewModel::startCheck,
+                                    onClick = { haptics.confirm(); viewModel.startCheck() },
                                     enabled = state.canStart,
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
@@ -291,20 +293,20 @@ fun LinkCheckScreen(
                     ) {
                         FilterChip(
                             selected = state.selectedTab == LinkCheckTab.Abnormal,
-                            onClick = { viewModel.selectTab(LinkCheckTab.Abnormal) },
+                            onClick = { haptics.tick(); viewModel.selectTab(LinkCheckTab.Abnormal) },
                             label = { Text(stringResource(R.string.check_tab_abnormal, state.abnormalCount)) },
                         )
                         state.statusGroups.forEach { group ->
                             val tab = LinkCheckTab.Status(group.code)
                             FilterChip(
                                 selected = state.selectedTab == tab,
-                                onClick = { viewModel.selectTab(tab) },
+                                onClick = { haptics.tick(); viewModel.selectTab(tab) },
                                 label = { Text("${group.code} (${group.count})") },
                             )
                         }
                         FilterChip(
                             selected = state.selectedTab == LinkCheckTab.All,
-                            onClick = { viewModel.selectTab(LinkCheckTab.All) },
+                            onClick = { haptics.tick(); viewModel.selectTab(LinkCheckTab.All) },
                             label = { Text(stringResource(R.string.check_tab_all, state.results.size)) },
                         )
                     }
