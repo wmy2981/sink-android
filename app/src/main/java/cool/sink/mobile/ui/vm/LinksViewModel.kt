@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import cool.sink.mobile.R
 import cool.sink.mobile.data.Link
 import cool.sink.mobile.data.LinkCounters
+import cool.sink.mobile.data.LinkOwner
 import cool.sink.mobile.data.MultiTagPageState
 import cool.sink.mobile.data.SearchItem
 import cool.sink.mobile.data.SinkApiFactory
@@ -16,6 +17,7 @@ import cool.sink.mobile.data.SinkException
 import cool.sink.mobile.data.SinkRepository
 import cool.sink.mobile.data.TagCount
 import cool.sink.mobile.data.TagMatchMode
+import cool.sink.mobile.data.UNASSIGNED_OWNER
 import cool.sink.mobile.util.UiText
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -57,6 +59,11 @@ class LinksViewModel(private val repository: SinkRepository) : ViewModel() {
         val selectedTags: Set<String> = emptySet(),
         val tagMatchMode: TagMatchMode = TagMatchMode.ALL,
         val tags: List<TagCount> = emptyList(),
+        val selectedDomain: String? = null,
+        val configuredDomains: List<String> = emptyList(),
+        val selectedOwner: String? = null,
+        val owners: List<LinkOwner> = emptyList(),
+        val showOwnerControls: Boolean = false,
         val counters: Map<String, LinkCounters> = emptyMap(),
         val listComplete: Boolean = true,
         val loadMoreFailed: Boolean = false,
@@ -80,6 +87,7 @@ class LinksViewModel(private val repository: SinkRepository) : ViewModel() {
     private var loadMoreJob: Job? = null
     private var countersJob: Job? = null
     private var tagsJob: Job? = null
+    private var ownersJob: Job? = null
     private var countJob: Job? = null
     private var currentPageSize: Int = 20
 
@@ -91,16 +99,27 @@ class LinksViewModel(private val repository: SinkRepository) : ViewModel() {
                 it.copy(
                     baseUrl = settings.baseUrl,
                     host = SinkApiFactory.hostOf(settings.baseUrl),
+                    showOwnerControls = settings.showOwnerControls,
                 )
             }
+            loadDomains()
+            if (settings.showOwnerControls) loadOwners()
             refresh()
         }
         viewModelScope.launch {
             repository.settings
-                .map { it.linksPageSize }
+                .map { it.linksPageSize to it.showOwnerControls }
                 .distinctUntilChanged()
-                .collect { pageSize ->
+                .collect { (pageSize, showOwners) ->
                     currentPageSize = pageSize
+                    val prevShowOwners = _state.value.showOwnerControls
+                    _state.update {
+                        it.copy(
+                            showOwnerControls = showOwners,
+                            selectedOwner = if (showOwners) it.selectedOwner else null,
+                        )
+                    }
+                    if (showOwners && !prevShowOwners) loadOwners()
                 }
         }
     }
@@ -135,6 +154,8 @@ class LinksViewModel(private val repository: SinkRepository) : ViewModel() {
                         sort = snapshot.sort.apiValue,
                         status = snapshot.status.apiValue,
                         tag = singleTag,
+                        domain = snapshot.selectedDomain,
+                        owner = snapshot.selectedOwner,
                         limit = pageSize,
                     )
                     val isComplete = page.listComplete || page.cursor.isNullOrBlank()
@@ -154,13 +175,21 @@ class LinksViewModel(private val repository: SinkRepository) : ViewModel() {
                     }
                     loadCounters(page.links, replaceJob = true)
                     loadTags()
-                    loadTotalCount(snapshot.status.apiValue, singleTag)
+                    if (snapshot.showOwnerControls) loadOwners()
+                    loadTotalCount(
+                        status = snapshot.status.apiValue,
+                        tag = singleTag,
+                        domain = snapshot.selectedDomain,
+                        owner = snapshot.selectedOwner,
+                    )
                 } else {
                     val page = repository.listLinksByTagsPage(
                         tags = snapshot.selectedTags,
                         matchMode = snapshot.tagMatchMode,
                         sort = snapshot.sort.apiValue,
                         status = snapshot.status.apiValue,
+                        domain = snapshot.selectedDomain,
+                        owner = snapshot.selectedOwner,
                         pageSize = pageSize,
                         pageState = null,
                         tagCounts = snapshot.tags,
@@ -182,6 +211,7 @@ class LinksViewModel(private val repository: SinkRepository) : ViewModel() {
                     }
                     loadCounters(page.links, replaceJob = true)
                     loadTags()
+                    if (snapshot.showOwnerControls) loadOwners()
                 }
             } catch (error: SinkException) {
                 _state.update {
@@ -219,6 +249,8 @@ class LinksViewModel(private val repository: SinkRepository) : ViewModel() {
                         sort = snapshot.sort.apiValue,
                         status = snapshot.status.apiValue,
                         tag = snapshot.selectedTags.firstOrNull(),
+                        domain = snapshot.selectedDomain,
+                        owner = snapshot.selectedOwner,
                         limit = pageSize,
                     )
                     val existingSlugs = snapshot.links.mapTo(HashSet()) { it.slug }
@@ -241,6 +273,8 @@ class LinksViewModel(private val repository: SinkRepository) : ViewModel() {
                         matchMode = snapshot.tagMatchMode,
                         sort = snapshot.sort.apiValue,
                         status = snapshot.status.apiValue,
+                        domain = snapshot.selectedDomain,
+                        owner = snapshot.selectedOwner,
                         pageSize = pageSize,
                         pageState = snapshot.multiTagState,
                         tagCounts = snapshot.tags,
@@ -294,6 +328,20 @@ class LinksViewModel(private val repository: SinkRepository) : ViewModel() {
         refresh()
     }
 
+    fun onDomainChange(domain: String?) {
+        val normalized = domain?.trim()?.takeIf { it.isNotEmpty() }
+        if (normalized == _state.value.selectedDomain) return
+        _state.update { it.copy(selectedDomain = normalized) }
+        refresh()
+    }
+
+    fun onOwnerChange(owner: String?) {
+        val normalized = owner?.trim()?.takeIf { it.isNotEmpty() }
+        if (normalized == _state.value.selectedOwner) return
+        _state.update { it.copy(selectedOwner = normalized) }
+        refresh()
+    }
+
     fun onTagsFilterChange(tags: Set<String>, matchMode: TagMatchMode) {
         _state.update { it.copy(selectedTags = tags, tagMatchMode = matchMode) }
         refresh()
@@ -309,10 +357,10 @@ class LinksViewModel(private val repository: SinkRepository) : ViewModel() {
         refresh()
     }
 
-    fun delete(link: Link) {
+    fun delete(link: Link, deleteAssets: Boolean = false) {
         viewModelScope.launch {
             try {
-                repository.deleteLink(link.slug)
+                repository.deleteLink(link.slug, deleteAssets = deleteAssets)
                 _state.update { state ->
                     state.copy(
                         links = state.links.filterNot { it.slug == link.slug },
@@ -323,8 +371,14 @@ class LinksViewModel(private val repository: SinkRepository) : ViewModel() {
                 }
                 _messages.send(UiText(R.string.snackbar_deleted, listOf(link.slug)))
                 loadTags()
+                if (_state.value.showOwnerControls) loadOwners()
                 if (_state.value.selectedTags.size <= 1) {
-                    loadTotalCount(_state.value.status.apiValue, _state.value.selectedTags.firstOrNull())
+                    loadTotalCount(
+                        status = _state.value.status.apiValue,
+                        tag = _state.value.selectedTags.firstOrNull(),
+                        domain = _state.value.selectedDomain,
+                        owner = _state.value.selectedOwner,
+                    )
                 }
             } catch (error: SinkException) {
                 _messages.send(error.text)
@@ -332,10 +386,46 @@ class LinksViewModel(private val repository: SinkRepository) : ViewModel() {
         }
     }
 
+    fun reassignOwner(link: Link, ownerEmail: String?) {
+        val normalized = ownerEmail?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+        viewModelScope.launch {
+            try {
+                val response = repository.setLinkOwner(link.slug, normalized)
+                val updatedEmail = response.ownerEmail
+                _state.update { state ->
+                    val updatedList = state.links.mapNotNull { item ->
+                        if (item.slug != link.slug) {
+                            item
+                        } else {
+                            val updated = item.copy(ownerEmail = updatedEmail)
+                            val filter = state.selectedOwner
+                            val matchesFilter = when (filter) {
+                                null -> true
+                                UNASSIGNED_OWNER -> updatedEmail.isNullOrBlank()
+                                else -> updatedEmail.equals(filter, ignoreCase = true)
+                            }
+                            updated.takeIf { matchesFilter }
+                        }
+                    }
+                    state.copy(links = updatedList)
+                }
+                _messages.send(UiText(R.string.snackbar_owner_updated))
+                loadOwners()
+            } catch (error: SinkException) {
+                _messages.send(error.text)
+            }
+        }
+    }
+
     private suspend fun runSearch(query: String) {
+        val snapshot = _state.value
         _state.update { it.copy(searching = true, error = null) }
         try {
-            val results = repository.searchLinks(query)
+            val results = repository.searchLinks(
+                query = query,
+                domain = snapshot.selectedDomain,
+                owner = snapshot.selectedOwner,
+            )
             if (_state.value.query.trim() == query.trim()) {
                 _state.update { it.copy(searching = false, searchResults = results, error = null) }
             }
@@ -374,19 +464,51 @@ class LinksViewModel(private val repository: SinkRepository) : ViewModel() {
         }
     }
 
-    private fun loadTotalCount(status: String, tag: String?) {
-        countJob?.cancel()
-        countJob = viewModelScope.launch {
-            runCatching { repository.countLinks(status = status, tag = tag) }
-                .onSuccess { count ->
-                    val current = _state.value
-                    if (current.status.apiValue == status &&
-                        current.selectedTags.size <= 1 &&
-                        current.selectedTags.firstOrNull() == tag
-                    ) {
-                        _state.update { it.copy(totalCount = count) }
+    private fun loadDomains() {
+        viewModelScope.launch {
+            runCatching { repository.configuredDomains() }
+                .onSuccess { domains ->
+                    if (domains.isNotEmpty()) {
+                        _state.update { it.copy(configuredDomains = domains) }
                     }
                 }
+        }
+    }
+
+    private fun loadOwners() {
+        ownersJob?.cancel()
+        ownersJob = viewModelScope.launch {
+            runCatching { repository.owners() }
+                .onSuccess { owners -> _state.update { it.copy(owners = owners) } }
+        }
+    }
+
+    private fun loadTotalCount(
+        status: String,
+        tag: String?,
+        domain: String?,
+        owner: String?,
+    ) {
+        countJob?.cancel()
+        countJob = viewModelScope.launch {
+            runCatching {
+                repository.countLinks(
+                    status = status,
+                    tag = tag,
+                    domain = domain,
+                    owner = owner,
+                )
+            }.onSuccess { count ->
+                val current = _state.value
+                if (current.status.apiValue == status &&
+                    current.selectedTags.size <= 1 &&
+                    current.selectedTags.firstOrNull() == tag &&
+                    current.selectedDomain == domain &&
+                    current.selectedOwner == owner
+                ) {
+                    _state.update { it.copy(totalCount = count) }
+                }
+            }
         }
     }
 
