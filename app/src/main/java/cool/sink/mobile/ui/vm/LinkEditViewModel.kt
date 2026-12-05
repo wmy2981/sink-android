@@ -12,9 +12,13 @@ import cool.sink.mobile.data.Link
 import cool.sink.mobile.data.SinkException
 import cool.sink.mobile.data.SinkRepository
 import cool.sink.mobile.util.DEFAULT_SLUG_LENGTH
+import cool.sink.mobile.util.FAVICON_MIME_TYPES
 import cool.sink.mobile.util.IMAGE_MIME_TYPES
 import cool.sink.mobile.util.MAX_COMMENT_LENGTH
 import cool.sink.mobile.util.MAX_DESCRIPTION_LENGTH
+import cool.sink.mobile.util.MAX_DOMAIN_LENGTH
+import cool.sink.mobile.util.MAX_FAVICON_BYTES
+import cool.sink.mobile.util.MAX_FAVICON_LENGTH
 import cool.sink.mobile.util.MAX_IMAGE_BYTES
 import cool.sink.mobile.util.MAX_PASSWORD_LENGTH
 import cool.sink.mobile.util.MAX_TAGS
@@ -22,7 +26,11 @@ import cool.sink.mobile.util.MAX_TAG_LENGTH
 import cool.sink.mobile.util.MAX_TITLE_LENGTH
 import cool.sink.mobile.util.UiText
 import cool.sink.mobile.util.decodeUrlForDisplay
+import cool.sink.mobile.util.formatMaskedLinkPasswordPlaceholder
+import cool.sink.mobile.util.isMaskedLinkPassword
+import cool.sink.mobile.util.isValidFaviconUrl
 import cool.sink.mobile.util.isValidHttpUrl
+import cool.sink.mobile.util.normalizeDomain
 import cool.sink.mobile.util.normalizeTag
 import cool.sink.mobile.util.randomSlug
 import cool.sink.mobile.util.resolveAssetUrl
@@ -52,6 +60,8 @@ class LinkEditViewModel(
         val isEdit: Boolean = false,
         val baseUrl: String = "",
         val slug: String = "",
+        val domain: String = "",
+        val configuredDomains: List<String> = emptyList(),
         val url: String = "",
         val comment: String = "",
         val expiration: Long? = null,
@@ -60,22 +70,30 @@ class LinkEditViewModel(
         val title: String = "",
         val description: String = "",
         val image: String = "",
+        val favicon: String = "",
         val apple: String = "",
         val google: String = "",
         val cloaking: Boolean = false,
         val redirectWithQuery: Boolean = false,
+        val disableOg: Boolean = false,
+        val defaultRedirectWithQuery: Boolean = false,
+        val defaultDisableOg: Boolean = false,
         val proxy: Boolean = false,
         val unsafe: Boolean = false,
         val passwordInput: String? = null,
         val hasStoredPassword: Boolean = false,
+        val storedPasswordPlaceholder: String = "",
         val geo: List<GeoRule> = emptyList(),
         val generatingSlug: Boolean = false,
         val generatingOg: Boolean = false,
         val uploadingImage: Boolean = false,
+        val uploadingFavicon: Boolean = false,
         val slugLength: Int = DEFAULT_SLUG_LENGTH,
         val slugLengthLoaded: Boolean = false,
         val urlError: UiText? = null,
         val slugError: UiText? = null,
+        val domainError: UiText? = null,
+        val faviconError: UiText? = null,
         val appleError: UiText? = null,
         val googleError: UiText? = null,
         val geoError: UiText? = null,
@@ -87,6 +105,9 @@ class LinkEditViewModel(
     ) {
         val imagePreviewUrl: String?
             get() = image.takeIf { it.isNotBlank() }?.let { resolveAssetUrl(baseUrl, it) }
+
+        val faviconPreviewUrl: String?
+            get() = favicon.takeIf { it.isNotBlank() }?.let { resolveAssetUrl(baseUrl, it) }
     }
 
     private val _state = MutableStateFlow(
@@ -101,16 +122,19 @@ class LinkEditViewModel(
     private data class FormSnapshot(
         val url: String = "",
         val slug: String = "",
+        val domain: String = "",
         val comment: String = "",
         val expiration: Long? = null,
         val tags: List<String> = emptyList(),
         val title: String = "",
         val description: String = "",
         val image: String = "",
+        val favicon: String = "",
         val apple: String = "",
         val google: String = "",
         val cloaking: Boolean = false,
         val redirectWithQuery: Boolean = false,
+        val disableOg: Boolean = false,
         val proxy: Boolean = false,
         val unsafe: Boolean = false,
         val passwordInput: String? = null,
@@ -124,16 +148,19 @@ class LinkEditViewModel(
     private fun UiState.toSnapshot() = FormSnapshot(
         url = url,
         slug = slug,
+        domain = domain,
         comment = comment,
         expiration = expiration,
         tags = tags,
         title = title,
         description = description,
         image = image,
+        favicon = favicon,
         apple = apple,
         google = google,
         cloaking = cloaking,
         redirectWithQuery = redirectWithQuery,
+        disableOg = disableOg,
         proxy = proxy,
         unsafe = unsafe,
         passwordInput = passwordInput,
@@ -151,7 +178,7 @@ class LinkEditViewModel(
 
     init {
         loadTags()
-        loadBaseUrl()
+        loadServerConfig()
         if (linkSlug == null) loadSlugLength()
         if (linkSlug != null) loadLink(linkSlug)
     }
@@ -160,6 +187,10 @@ class LinkEditViewModel(
 
     fun onSlugChange(value: String) = updateForm {
         it.copy(slug = value.trim().lowercase(), slugError = null)
+    }
+
+    fun onDomainChange(value: String) = updateForm {
+        it.copy(domain = value.trim().take(MAX_DOMAIN_LENGTH), domainError = null)
     }
 
     fun onCommentChange(value: String) = updateForm { it.copy(comment = value.take(MAX_COMMENT_LENGTH)) }
@@ -171,6 +202,12 @@ class LinkEditViewModel(
     fun onDescriptionChange(value: String) = updateForm {
         it.copy(description = value.take(MAX_DESCRIPTION_LENGTH))
     }
+
+    fun onFaviconChange(value: String) = updateForm {
+        it.copy(favicon = value.trim().take(MAX_FAVICON_LENGTH), faviconError = null)
+    }
+
+    fun clearFavicon() = updateForm { it.copy(favicon = "", faviconError = null) }
 
     fun onAppleChange(value: String) = updateForm { it.copy(apple = value, appleError = null) }
 
@@ -186,13 +223,18 @@ class LinkEditViewModel(
 
     fun onRedirectWithQueryChange(enabled: Boolean) = updateForm { it.copy(redirectWithQuery = enabled) }
 
+    fun onDisableOgChange(enabled: Boolean) = updateForm { it.copy(disableOg = enabled) }
+
     fun onUnsafeChange(enabled: Boolean) = updateForm { it.copy(unsafe = enabled) }
 
     fun onPasswordChange(value: String) = updateForm {
-        it.copy(passwordInput = value.take(MAX_PASSWORD_LENGTH))
+        val next = value.take(MAX_PASSWORD_LENGTH)
+        it.copy(passwordInput = if (it.hasStoredPassword && next.isEmpty() && it.passwordInput == null) null else next)
     }
 
     fun clearPassword() = updateForm { it.copy(passwordInput = "") }
+
+    fun keepStoredPassword() = updateForm { it.copy(passwordInput = null) }
 
     fun addGeoRule() = updateForm { it.copy(geo = it.geo + GeoRule(), geoError = null) }
 
@@ -339,10 +381,36 @@ class LinkEditViewModel(
         _state.update { it.copy(uploadingImage = true) }
         viewModelScope.launch {
             try {
-                val url = repository.uploadImage(snapshot.slug, bytes, mimeType)
+                val url = repository.uploadImage(snapshot.slug, bytes, mimeType, kind = "image")
                 updateForm { it.copy(uploadingImage = false, image = url) }
             } catch (error: SinkException) {
                 _state.update { it.copy(uploadingImage = false, transientError = error.text) }
+            }
+        }
+    }
+
+    fun uploadFavicon(bytes: ByteArray, mimeType: String?) {
+        val snapshot = _state.value
+        if (snapshot.uploadingFavicon) return
+        if (snapshot.slug.isBlank()) {
+            _state.update { it.copy(transientError = UiText(R.string.error_image_slug_required)) }
+            return
+        }
+        if (mimeType == null || mimeType !in FAVICON_MIME_TYPES) {
+            _state.update { it.copy(transientError = UiText(R.string.error_favicon_type)) }
+            return
+        }
+        if (bytes.size > MAX_FAVICON_BYTES) {
+            _state.update { it.copy(transientError = UiText(R.string.error_favicon_size)) }
+            return
+        }
+        _state.update { it.copy(uploadingFavicon = true) }
+        viewModelScope.launch {
+            try {
+                val url = repository.uploadImage(snapshot.slug, bytes, mimeType, kind = "favicon")
+                updateForm { it.copy(uploadingFavicon = false, favicon = url, faviconError = null) }
+            } catch (error: SinkException) {
+                _state.update { it.copy(uploadingFavicon = false, transientError = error.text) }
             }
         }
     }
@@ -362,6 +430,20 @@ class LinkEditViewModel(
         val slug = snapshot.slug.trim()
         if (!snapshot.isEdit && slug.isNotEmpty() && (!slugPattern.matches(slug) || slug.equals("dashboard", true))) {
             _state.update { it.copy(slugError = UiText(R.string.error_slug_invalid)) }
+            return
+        }
+        val rawDomain = snapshot.domain.trim()
+        val normalizedDomain = if (rawDomain.isEmpty()) {
+            null
+        } else {
+            normalizeDomain(rawDomain) ?: run {
+                _state.update { it.copy(domainError = UiText(R.string.error_domain_invalid)) }
+                return
+            }
+        }
+        val favicon = snapshot.favicon.trim()
+        if (favicon.isNotEmpty() && !isValidFaviconUrl(favicon)) {
+            _state.update { it.copy(faviconError = UiText(R.string.error_favicon_invalid)) }
             return
         }
         val apple = snapshot.apple.trim()
@@ -386,6 +468,14 @@ class LinkEditViewModel(
             }
             return
         }
+        val rawPassword = snapshot.passwordInput?.trim()
+        if (isMaskedLinkPassword(rawPassword)) {
+            _state.update { it.copy(transientError = UiText(R.string.error_password_masked)) }
+            return
+        }
+        val redirectWithQueryOverride = snapshot.redirectWithQuery.takeIf { it != snapshot.defaultRedirectWithQuery }
+        val disableOgOverride = snapshot.disableOg.takeIf { it != snapshot.defaultDisableOg }
+
         _state.update { it.copy(saving = true, error = null) }
         viewModelScope.launch {
             try {
@@ -394,25 +484,28 @@ class LinkEditViewModel(
                 val title = snapshot.title.trim().ifEmpty { null }
                 val description = snapshot.description.trim().ifEmpty { null }
                 val image = snapshot.image.trim().ifEmpty { null }
-                val password = snapshot.passwordInput?.trim()
+                val faviconValue = favicon.ifEmpty { null }
                 val geoMap = geo.toMap().ifEmpty { null }
                 if (existing == null) {
                     repository.createLink(
                         CreateLinkPayload(
                             url = resolvedUrl,
                             slug = slug.ifEmpty { null },
+                            domain = normalizedDomain,
                             comment = comment,
                             expiration = snapshot.expiration,
                             title = title,
                             description = description,
                             image = image,
+                            favicon = faviconValue,
                             apple = apple.ifEmpty { null },
                             google = google.ifEmpty { null },
                             cloaking = snapshot.cloaking,
-                            redirectWithQuery = snapshot.redirectWithQuery,
+                            redirectWithQuery = redirectWithQueryOverride,
+                            disableOg = disableOgOverride,
                             proxy = snapshot.proxy,
                             unsafe = snapshot.unsafe.takeIf { it },
-                            password = password?.ifEmpty { null },
+                            password = rawPassword?.ifEmpty { null },
                             geo = geoMap,
                             tags = snapshot.tags,
                         ),
@@ -422,18 +515,21 @@ class LinkEditViewModel(
                         EditLinkPayload.from(
                             original = existing,
                             url = resolvedUrl,
+                            domain = normalizedDomain,
                             comment = comment,
                             expiration = snapshot.expiration,
                             title = title,
                             description = description,
                             image = image,
+                            favicon = faviconValue,
                             apple = apple.ifEmpty { null },
                             google = google.ifEmpty { null },
                             cloaking = snapshot.cloaking,
-                            redirectWithQuery = snapshot.redirectWithQuery,
+                            redirectWithQuery = redirectWithQueryOverride,
+                            disableOg = disableOgOverride,
                             proxy = snapshot.proxy,
                             unsafe = snapshot.unsafe,
-                            password = password,
+                            password = rawPassword,
                             geo = geoMap,
                             tags = snapshot.tags,
                         ),
@@ -463,13 +559,17 @@ class LinkEditViewModel(
     private fun loadLink(slug: String) {
         viewModelScope.launch {
             try {
+                val settings = repository.currentSettings()
                 val link = repository.link(slug)
                 original = link
                 originalUrl = link.url
                 _state.update {
+                    val defaultRwq = it.defaultRedirectWithQuery || settings.defaultRedirectWithQuery
+                    val defaultDisableOg = it.defaultDisableOg || settings.defaultDisableOg
                     val loaded = it.copy(
                         loading = false,
                         slug = link.slug,
+                        domain = link.domain.orEmpty(),
                         url = decodeUrlForDisplay(link.url),
                         comment = link.comment.orEmpty(),
                         expiration = link.expiration,
@@ -477,13 +577,18 @@ class LinkEditViewModel(
                         title = link.title.orEmpty(),
                         description = link.description.orEmpty(),
                         image = link.image.orEmpty(),
+                        favicon = link.favicon.orEmpty(),
                         apple = link.apple.orEmpty(),
                         google = link.google.orEmpty(),
                         cloaking = link.cloaking == true,
-                        redirectWithQuery = link.redirectWithQuery == true,
+                        redirectWithQuery = link.redirectWithQuery ?: defaultRwq,
+                        disableOg = link.disableOg ?: defaultDisableOg,
+                        defaultRedirectWithQuery = defaultRwq,
+                        defaultDisableOg = defaultDisableOg,
                         proxy = link.proxy == true,
                         unsafe = link.unsafe == true,
                         hasStoredPassword = !link.password.isNullOrBlank(),
+                        storedPasswordPlaceholder = formatMaskedLinkPasswordPlaceholder(link.password),
                         geo = link.geo.orEmpty()
                             .map { (country, url) -> GeoRule(country, url) }
                             .sortedBy { rule -> rule.country },
@@ -512,10 +617,38 @@ class LinkEditViewModel(
         }
     }
 
-    private fun loadBaseUrl() {
+    private fun loadServerConfig() {
         viewModelScope.launch {
-            runCatching { repository.currentSettings().baseUrl }
-                .onSuccess { baseUrl -> _state.update { it.copy(baseUrl = baseUrl) } }
+            val settings = runCatching { repository.currentSettings() }.getOrNull()
+            if (settings != null) {
+                _state.update { current ->
+                    val next = current.copy(
+                        baseUrl = settings.baseUrl,
+                        defaultRedirectWithQuery = settings.defaultRedirectWithQuery,
+                        defaultDisableOg = settings.defaultDisableOg,
+                        redirectWithQuery = if (!current.isEdit && !current.hasUnsavedChanges) {
+                            settings.defaultRedirectWithQuery
+                        } else {
+                            current.redirectWithQuery
+                        },
+                        disableOg = if (!current.isEdit && !current.hasUnsavedChanges) {
+                            settings.defaultDisableOg
+                        } else {
+                            current.disableOg
+                        },
+                    )
+                    if (!current.isEdit && !current.hasUnsavedChanges) {
+                        baseline = next.toSnapshot()
+                    }
+                    next
+                }
+            }
+            runCatching { repository.configuredDomains() }
+                .onSuccess { domains ->
+                    if (domains.isNotEmpty()) {
+                        _state.update { it.copy(configuredDomains = domains) }
+                    }
+                }
         }
     }
 
