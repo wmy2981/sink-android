@@ -18,7 +18,8 @@ import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +55,7 @@ import cool.sink.mobile.ui.rememberAppHaptics
 import cool.sink.mobile.ui.rememberOpenUrl
 import cool.sink.mobile.ui.vm.ConnectViewModel
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ConnectScreen(
     repository: SinkRepository,
@@ -172,9 +174,8 @@ fun ConnectScreen(
                     enabled = !state.loading,
                 ) {
                     if (state.loading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.dp,
+                        LoadingIndicator(
+                            modifier = Modifier.size(26.dp),
                             color = MaterialTheme.colorScheme.onPrimary,
                         )
                     } else {

@@ -47,7 +47,7 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -60,8 +60,6 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -92,6 +90,9 @@ import cool.sink.mobile.data.SettingsStore
 import cool.sink.mobile.data.SinkRepository
 import cool.sink.mobile.data.ThemeMode
 import cool.sink.mobile.ui.components.ConfirmDialog
+import cool.sink.mobile.ui.components.SinkLoadingIndicator
+import cool.sink.mobile.ui.components.SinkSwitch
+import cool.sink.mobile.ui.components.sinkTopAppBarColors
 import cool.sink.mobile.ui.components.SinkLogo
 import cool.sink.mobile.ui.layout.CenteredScrollableColumn
 import cool.sink.mobile.ui.layout.LocalAppWidthClass
@@ -100,6 +101,7 @@ import cool.sink.mobile.ui.rememberOpenUrl
 import cool.sink.mobile.ui.theme.ThemePalette
 import cool.sink.mobile.ui.vm.SettingsViewModel
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     repository: SinkRepository,
@@ -146,6 +148,7 @@ fun SettingsScreen(
                         )
                     }
                 },
+                colors = sinkTopAppBarColors(),
                 scrollBehavior = scrollBehavior,
             )
         },
@@ -211,7 +214,7 @@ fun SettingsScreen(
                             modifier = Modifier.weight(1f),
                         ) {
                             if (verifying) {
-                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                SinkLoadingIndicator(modifier = Modifier.size(24.dp))
                             } else {
                                 Text(stringResource(R.string.action_reverify))
                             }
@@ -394,7 +397,7 @@ fun SettingsScreen(
                 )
                 InfoLine(
                     stringResource(R.string.label_tech_stack),
-                    "Jetpack Compose · Material 3",
+                    "Jetpack Compose · Material 3 Expressive",
                 )
                 HorizontalDivider()
                 LinkRow(
@@ -506,21 +509,10 @@ private fun SwitchRow(
             )
         }
         Spacer(Modifier.width(8.dp))
-        Switch(
+        SinkSwitch(
             checked = checked,
             onCheckedChange = toggle,
             enabled = enabled,
-            thumbContent = if (checked) {
-                {
-                    Icon(
-                        imageVector = Icons.Rounded.Check,
-                        contentDescription = null,
-                        modifier = Modifier.size(SwitchDefaults.IconSize),
-                    )
-                }
-            } else {
-                null
-            },
         )
     }
 }
