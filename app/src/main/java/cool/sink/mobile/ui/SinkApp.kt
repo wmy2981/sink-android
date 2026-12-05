@@ -8,8 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -173,20 +172,18 @@ fun SinkApp(container: AppContainer) {
                         .fillMaxSize()
                         .clipToBounds(),
                     enterTransition = {
-                        slideInHorizontally(animationSpec = tween(280, easing = M3StandardEasing)) { fullWidth -> fullWidth } +
-                            fadeIn(animationSpec = tween(200, easing = M3StandardEasing))
+                        fadeIn(animationSpec = tween(220, easing = M3StandardEasing)) +
+                            scaleIn(initialScale = 0.96f, animationSpec = tween(220, easing = M3StandardEasing))
                     },
                     exitTransition = {
-                        slideOutHorizontally(animationSpec = tween(280, easing = M3StandardEasing)) { fullWidth -> -fullWidth / 4 } +
-                            fadeOut(animationSpec = tween(180, easing = M3StandardEasing))
+                        fadeOut(animationSpec = tween(140, easing = M3StandardEasing))
                     },
                     popEnterTransition = {
-                        slideInHorizontally(animationSpec = tween(280, easing = M3StandardEasing)) { fullWidth -> -fullWidth / 4 } +
-                            fadeIn(animationSpec = tween(200, easing = M3StandardEasing))
+                        fadeIn(animationSpec = tween(200, delayMillis = 50, easing = M3StandardEasing))
                     },
                     popExitTransition = {
-                        slideOutHorizontally(animationSpec = tween(280, easing = M3StandardEasing)) { fullWidth -> fullWidth } +
-                            fadeOut(animationSpec = tween(180, easing = M3StandardEasing))
+                        scaleOut(targetScale = 0.94f, animationSpec = tween(220, easing = M3StandardEasing)) +
+                            fadeOut(animationSpec = tween(120, delayMillis = 80, easing = M3StandardEasing))
                     },
                 ) {
                     composable(Routes.CONNECT) {
