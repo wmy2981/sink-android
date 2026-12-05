@@ -165,10 +165,22 @@ fun RealtimeScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            RealtimeWindowChip(
-                                selected = state.window,
-                                onSelect = viewModel::selectWindow,
-                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RealtimeWindowChip(
+                                    selected = state.window,
+                                    onSelect = viewModel::selectWindow,
+                                )
+                                if (state.configuredDomains.isNotEmpty() || state.selectedDomain != null) {
+                                    DomainFilterChip(
+                                        domains = state.configuredDomains,
+                                        selectedDomain = state.selectedDomain,
+                                        onSelect = viewModel::onSelectedDomainChange,
+                                    )
+                                }
+                            }
                             RealtimeStatusBadge(
                                 paused = state.paused,
                                 hasError = state.hasAnyError,
@@ -436,6 +448,7 @@ private fun RealtimeEventCard(
     }
     val details = remember(event) {
         listOfNotNull(
+            event.domain?.takeIf { it.isNotBlank() },
             event.os?.takeIf { it.isNotBlank() },
             event.browser?.takeIf { it.isNotBlank() },
             event.city?.takeIf { it.isNotBlank() },

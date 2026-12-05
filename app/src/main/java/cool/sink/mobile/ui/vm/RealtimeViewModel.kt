@@ -33,6 +33,8 @@ class RealtimeViewModel(private val repository: SinkRepository) : ViewModel() {
         val startAt: Long = 0L,
         val endAt: Long = 0L,
         val selectedSlugs: List<String> = emptyList(),
+        val selectedDomain: String? = null,
+        val configuredDomains: List<String> = emptyList(),
         val paused: Boolean = false,
         val loading: Boolean = true,
         val refreshing: Boolean = false,
@@ -58,7 +60,19 @@ class RealtimeViewModel(private val repository: SinkRepository) : ViewModel() {
     private var refreshJob: Job? = null
 
     init {
+        loadConfiguredDomains()
         refresh()
+    }
+
+    private fun loadConfiguredDomains() {
+        viewModelScope.launch {
+            runCatching { repository.configuredDomains() }
+                .onSuccess { domains ->
+                    if (domains.isNotEmpty()) {
+                        _state.update { it.copy(configuredDomains = domains) }
+                    }
+                }
+        }
     }
 
     fun selectWindow(window: RealtimeWindow) {
@@ -71,6 +85,13 @@ class RealtimeViewModel(private val repository: SinkRepository) : ViewModel() {
         val normalized = slugs.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
         if (normalized == _state.value.selectedSlugs) return
         _state.update { it.copy(selectedSlugs = normalized, events = emptyList()) }
+        refresh()
+    }
+
+    fun onSelectedDomainChange(domain: String?) {
+        val normalized = domain?.trim()?.takeIf { it.isNotEmpty() }
+        if (normalized == _state.value.selectedDomain) return
+        _state.update { it.copy(selectedDomain = normalized, events = emptyList()) }
         refresh()
     }
 
@@ -97,12 +118,13 @@ class RealtimeViewModel(private val repository: SinkRepository) : ViewModel() {
                 )
             }
             val slugQuery = snapshot.selectedSlugs.takeIf { it.isNotEmpty() }?.joinToString(",")
+            val domainQuery = snapshot.selectedDomain
             val tz = ZoneId.systemDefault().id
             val unit = chooseViewUnit(start, end)
             coroutineScope {
                 val countersDef = async {
                     try {
-                        Result.success(repository.statsCounters(slug = slugQuery, startAt = start, endAt = end))
+                        Result.success(repository.statsCounters(slug = slugQuery, domain = domainQuery, startAt = start, endAt = end))
                     } catch (error: SinkException) {
                         Result.failure(error)
                     }
@@ -114,6 +136,7 @@ class RealtimeViewModel(private val repository: SinkRepository) : ViewModel() {
                                 unit = unit,
                                 clientTimezone = tz,
                                 slug = slugQuery,
+                                domain = domainQuery,
                                 startAt = start,
                                 endAt = end,
                             ),
@@ -128,6 +151,7 @@ class RealtimeViewModel(private val repository: SinkRepository) : ViewModel() {
                             repository.realtimeEvents(
                                 limit = 100,
                                 slug = slugQuery,
+                                domain = domainQuery,
                                 startAt = start,
                                 endAt = end,
                             ),
@@ -141,6 +165,7 @@ class RealtimeViewModel(private val repository: SinkRepository) : ViewModel() {
                         repository.realtimeLocations(
                             limit = 20,
                             slug = slugQuery,
+                            domain = domainQuery,
                             startAt = start,
                             endAt = end,
                         )
