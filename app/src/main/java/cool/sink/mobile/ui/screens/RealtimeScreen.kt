@@ -78,12 +78,13 @@ import cool.sink.mobile.data.RealtimeLogEvent
 import cool.sink.mobile.data.SinkRepository
 import cool.sink.mobile.ui.LocalSettings
 import cool.sink.mobile.ui.asString
+import cool.sink.mobile.ui.layout.CenteredContentBox
+import cool.sink.mobile.ui.layout.LocalAppWidthClass
 import cool.sink.mobile.ui.components.CountersRow
 import cool.sink.mobile.ui.components.ErrorBannerCard
 import cool.sink.mobile.ui.components.SlugFilterRow
 import cool.sink.mobile.ui.components.TrendChartCard
 import cool.sink.mobile.ui.components.countryFlag
-import cool.sink.mobile.ui.layout.LocalAppWidthClass
 import cool.sink.mobile.ui.vm.RealtimeViewModel
 import cool.sink.mobile.util.RealtimeWindow
 import cool.sink.mobile.util.formatCompactNumber
@@ -149,6 +150,7 @@ fun RealtimeScreen(
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
+            CenteredContentBox(maxWidth = 1200.dp) {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
@@ -362,6 +364,7 @@ fun RealtimeScreen(
                         }
                     }
                 }
+            }
             }
         }
     }

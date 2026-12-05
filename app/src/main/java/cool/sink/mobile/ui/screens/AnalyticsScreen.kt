@@ -12,16 +12,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.ArrowDropDown
-import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -64,6 +67,7 @@ import cool.sink.mobile.R
 import cool.sink.mobile.data.Link
 import cool.sink.mobile.data.SinkRepository
 import cool.sink.mobile.ui.asString
+import cool.sink.mobile.ui.buildShortUrl
 import cool.sink.mobile.ui.components.CountersRow
 import cool.sink.mobile.ui.components.DateRangeSelector
 import cool.sink.mobile.ui.components.EmptyState
@@ -73,7 +77,9 @@ import cool.sink.mobile.ui.components.QrCodeDialog
 import cool.sink.mobile.ui.components.SlugFilterRow
 import cool.sink.mobile.ui.components.TrendChartCard
 import cool.sink.mobile.ui.components.WeeklyHeatmapCard
+import cool.sink.mobile.ui.components.sinkTextFieldColors
 import cool.sink.mobile.ui.copyToClipboard
+import cool.sink.mobile.ui.layout.CenteredContentBox
 import cool.sink.mobile.ui.layout.LocalAppWidthClass
 import cool.sink.mobile.ui.rememberOpenUrl
 import cool.sink.mobile.ui.vm.AnalyticsViewModel
@@ -178,6 +184,7 @@ fun AnalyticsScreen(
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
+            CenteredContentBox(maxWidth = 1200.dp) {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
@@ -343,6 +350,7 @@ fun AnalyticsScreen(
                         }
                     }
                 }
+            }
             }
         }
     }
