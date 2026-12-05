@@ -38,7 +38,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -75,6 +76,7 @@ import cool.sink.mobile.data.SinkRepository
 import cool.sink.mobile.ui.asString
 import cool.sink.mobile.ui.components.ConfirmDialog
 import cool.sink.mobile.ui.components.EmptyState
+import cool.sink.mobile.ui.components.sinkTopAppBarColors
 import cool.sink.mobile.ui.components.ErrorBannerCard
 import cool.sink.mobile.ui.layout.CenteredContentBox
 import cool.sink.mobile.ui.layout.LocalAppWidthClass
@@ -86,7 +88,7 @@ import cool.sink.mobile.util.decodeUrlForDisplay
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LinkCheckScreen(
     repository: SinkRepository,
@@ -125,6 +127,7 @@ fun LinkCheckScreen(
                         Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.cd_settings))
                     }
                 },
+                colors = sinkTopAppBarColors(),
                 scrollBehavior = scrollBehavior,
             )
         },
@@ -208,12 +211,9 @@ fun LinkCheckScreen(
                             val knownTotal = state.totalCount?.coerceAtLeast(state.results.size)
                             if (knownTotal != null && knownTotal > 0) {
                                 val progress = (state.results.size.toFloat() / knownTotal.toFloat()).coerceIn(0f, 1f)
-                                LinearProgressIndicator(
+                                LinearWavyProgressIndicator(
                                     progress = { progress },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(6.dp)
-                                        .clip(RoundedCornerShape(3.dp)),
+                                    modifier = Modifier.fillMaxWidth(),
                                 )
                                 Text(
                                     text = stringResource(
@@ -228,11 +228,8 @@ fun LinkCheckScreen(
                                 )
                             } else {
                                 if (state.checking) {
-                                    LinearProgressIndicator(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(6.dp)
-                                            .clip(RoundedCornerShape(3.dp)),
+                                    LinearWavyProgressIndicator(
+                                        modifier = Modifier.fillMaxWidth(),
                                     )
                                 }
                                 Text(

@@ -32,13 +32,13 @@ import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -73,6 +73,8 @@ import cool.sink.mobile.data.SinkRepository
 import cool.sink.mobile.ui.asString
 import cool.sink.mobile.ui.rememberAppHaptics
 import cool.sink.mobile.ui.components.ConfirmDialog
+import cool.sink.mobile.ui.components.SinkLoadingIndicator
+import cool.sink.mobile.ui.components.sinkTopAppBarColors
 import cool.sink.mobile.ui.components.DateRangeSelector
 import cool.sink.mobile.ui.components.ErrorBannerCard
 import cool.sink.mobile.ui.components.InfoRow
@@ -87,7 +89,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MigrateScreen(
     repository: SinkRepository,
@@ -187,6 +189,7 @@ fun MigrateScreen(
                         Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.cd_settings))
                     }
                 },
+                colors = sinkTopAppBarColors(),
                 scrollBehavior = scrollBehavior,
             )
         },
@@ -308,12 +311,9 @@ fun MigrateScreen(
 
                     if (state.parsedImportLinks.isNotEmpty()) {
                         if (state.importing) {
-                            LinearProgressIndicator(
+                            LinearWavyProgressIndicator(
                                 progress = { state.importProgress },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(6.dp)
-                                    .clip(RoundedCornerShape(3.dp)),
+                                modifier = Modifier.fillMaxWidth(),
                             )
                         }
                         Button(
@@ -322,7 +322,7 @@ fun MigrateScreen(
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             if (state.importing) {
-                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                SinkLoadingIndicator(modifier = Modifier.size(22.dp))
                                 Spacer(Modifier.width(8.dp))
                             }
                             Text(
@@ -385,7 +385,7 @@ fun MigrateScreen(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         if (state.exportingAccess) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            SinkLoadingIndicator(modifier = Modifier.size(22.dp))
                             Spacer(Modifier.width(8.dp))
                         } else {
                             Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -437,7 +437,7 @@ fun MigrateScreen(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         if (state.backingUp) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            SinkLoadingIndicator(modifier = Modifier.size(22.dp))
                             Spacer(Modifier.width(8.dp))
                         } else {
                             Icon(Icons.Rounded.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -618,7 +618,7 @@ private fun ExportButton(
 ) {
     val content: @Composable () -> Unit = {
         if (loading) {
-            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+            SinkLoadingIndicator(modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(8.dp))
             Text(if (exportedCount > 0) "$exportedCount…" else label)
         } else {
