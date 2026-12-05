@@ -62,18 +62,17 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
-import androidx.compose.material3.LargeTopAppBar
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -90,7 +89,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
@@ -129,8 +127,11 @@ import cool.sink.mobile.ui.components.EmptyState
 import cool.sink.mobile.ui.components.InfoRow
 import cool.sink.mobile.ui.components.LinkFavicon
 import cool.sink.mobile.ui.components.QrCodeDialog
+import cool.sink.mobile.ui.components.SinkLoadingIndicator
+import cool.sink.mobile.ui.components.SinkPullToRefreshBox
 import cool.sink.mobile.ui.components.TagPill
 import cool.sink.mobile.ui.components.sinkTextFieldColors
+import cool.sink.mobile.ui.components.sinkTopAppBarColors
 import cool.sink.mobile.ui.copyToClipboard
 import cool.sink.mobile.ui.layout.LocalAppWidthClass
 import cool.sink.mobile.ui.rememberAppHaptics
@@ -147,7 +148,7 @@ import cool.sink.mobile.util.shortLinkUrl
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LinksScreen(
     repository: SinkRepository,
@@ -204,6 +205,7 @@ fun LinksScreen(
                         Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.cd_settings))
                     }
                 },
+                colors = sinkTopAppBarColors(),
                 scrollBehavior = scrollBehavior,
             )
         },
@@ -373,13 +375,13 @@ fun LinksScreen(
             }
 
             if (state.searching) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
 
             Box(modifier = Modifier.fillMaxSize()) {
                 when {
                     state.loading || (state.loadingMore && state.links.isEmpty()) -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
+                        SinkLoadingIndicator(contained = true)
                     }
 
                     state.error != null && state.links.isEmpty() && state.searchResults == null -> EmptyState(
@@ -481,7 +483,7 @@ fun LinksScreen(
                         onAction = onCreate,
                     )
 
-                    else -> PullToRefreshBox(
+                    else -> SinkPullToRefreshBox(
                         isRefreshing = state.refreshing,
                         onRefresh = { viewModel.refresh(showIndicator = false, fromPull = true) },
                         modifier = Modifier.fillMaxSize(),
@@ -561,10 +563,7 @@ fun LinksScreen(
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             when {
-                                                state.loadingMore -> CircularProgressIndicator(
-                                                    modifier = Modifier.size(24.dp),
-                                                    strokeWidth = 2.dp,
-                                                )
+                                                state.loadingMore -> SinkLoadingIndicator(modifier = Modifier.size(32.dp))
 
                                                 state.loadMoreFailed -> TextButton(onClick = { viewModel.loadMore() }) {
                                                     Text(stringResource(R.string.action_retry))
@@ -647,10 +646,7 @@ fun LinksScreen(
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             when {
-                                                state.loadingMore -> CircularProgressIndicator(
-                                                    modifier = Modifier.size(24.dp),
-                                                    strokeWidth = 2.dp,
-                                                )
+                                                state.loadingMore -> SinkLoadingIndicator(modifier = Modifier.size(32.dp))
 
                                                 state.loadMoreFailed -> TextButton(onClick = { viewModel.loadMore() }) {
                                                     Text(stringResource(R.string.action_retry))
@@ -1184,6 +1180,7 @@ private fun TagPickerSheet(
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
     val haptics = rememberAppHaptics()
     var selected by remember(initialSelected) { mutableStateOf(initialSelected) }
     var matchMode by remember(initialMatchMode) { mutableStateOf(initialMatchMode) }
@@ -1321,7 +1318,15 @@ private fun TagPickerSheet(
             Button(
                 onClick = {
                     haptics.confirm()
-                    onApply(selected, matchMode)
+                    val appliedTags = selected
+                    val appliedMode = matchMode
+                    scope.launch {
+                        try {
+                            sheetState.hide()
+                        } finally {
+                            onApply(appliedTags, appliedMode)
+                        }
+                    }
                 },
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -1356,6 +1361,16 @@ private fun LinkDetailSheet(
     onDelete: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    fun dismissAndRun(action: () -> Unit) {
+        scope.launch {
+            try {
+                sheetState.hide()
+            } finally {
+                action()
+            }
+        }
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -1438,7 +1453,7 @@ private fun LinkDetailSheet(
             }
             if (counters != null) {
                 Surface(
-                    onClick = onAnalytics,
+                    onClick = { dismissAndRun(onAnalytics) },
                     shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier.fillMaxWidth(),
@@ -1505,26 +1520,26 @@ private fun LinkDetailSheet(
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.action_open))
                 }
-                OutlinedButton(onClick = onAnalytics, modifier = Modifier.weight(1f)) {
+                OutlinedButton(onClick = { dismissAndRun(onAnalytics) }, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Rounded.Analytics, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.action_analytics))
                 }
             }
             if (showOwnerControls) {
-                OutlinedButton(onClick = onReassignOwner, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { dismissAndRun(onReassignOwner) }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Rounded.ManageAccounts, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.menu_reassign_owner))
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f)) {
+                OutlinedButton(onClick = { dismissAndRun(onEdit) }, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.action_edit))
                 }
-                TextButton(onClick = onDelete, modifier = Modifier.weight(1f)) {
+                TextButton(onClick = { dismissAndRun(onDelete) }, modifier = Modifier.weight(1f)) {
                     Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
                 }
             }
