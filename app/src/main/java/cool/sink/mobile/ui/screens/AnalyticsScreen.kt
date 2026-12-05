@@ -1,5 +1,10 @@
 package cool.sink.mobile.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -81,6 +86,7 @@ import cool.sink.mobile.ui.components.sinkTextFieldColors
 import cool.sink.mobile.ui.copyToClipboard
 import cool.sink.mobile.ui.layout.CenteredContentBox
 import cool.sink.mobile.ui.layout.LocalAppWidthClass
+import cool.sink.mobile.ui.rememberAppHaptics
 import cool.sink.mobile.ui.rememberOpenUrl
 import cool.sink.mobile.ui.vm.AnalyticsViewModel
 import cool.sink.mobile.ui.vm.AnalyticsViewMode
@@ -109,6 +115,7 @@ fun AnalyticsScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val openUrl = rememberOpenUrl()
+    val haptics = rememberAppHaptics()
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
@@ -199,6 +206,7 @@ fun AnalyticsScreen(
                             link = link,
                             shortUrl = shortUrl,
                             onCopy = {
+                                haptics.confirm()
                                 copyToClipboard(context, context.getString(R.string.clip_label_short_link), shortUrl)
                                 scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.snackbar_copied)) }
                             },
@@ -251,14 +259,14 @@ fun AnalyticsScreen(
                     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                         SegmentedButton(
                             selected = state.viewMode == AnalyticsViewMode.TREND,
-                            onClick = { viewModel.selectViewMode(AnalyticsViewMode.TREND) },
+                            onClick = { if (state.viewMode != AnalyticsViewMode.TREND) haptics.tick(); viewModel.selectViewMode(AnalyticsViewMode.TREND) },
                             shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
                         ) {
                             Text(stringResource(R.string.analytics_trend))
                         }
                         SegmentedButton(
                             selected = state.viewMode == AnalyticsViewMode.HEATMAP,
-                            onClick = { viewModel.selectViewMode(AnalyticsViewMode.HEATMAP) },
+                            onClick = { if (state.viewMode != AnalyticsViewMode.HEATMAP) haptics.tick(); viewModel.selectViewMode(AnalyticsViewMode.HEATMAP) },
                             shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
                         ) {
                             Text(stringResource(R.string.analytics_heatmap))
@@ -267,24 +275,33 @@ fun AnalyticsScreen(
                 }
 
                 item(key = "chart") {
-                    if (state.viewMode == AnalyticsViewMode.TREND) {
-                        TrendChartCard(
-                            views = state.views,
-                            startAt = state.startAt,
-                            endAt = state.endAt,
-                            loading = state.loadingChart || state.loadingLink,
-                            errorText = state.chartError?.asString(),
-                            onRetry = { viewModel.refresh() },
-                        )
-                    } else {
-                        WeeklyHeatmapCard(
-                            data = state.heatmap,
-                            metric = state.heatmapMetric,
-                            loading = state.loadingChart || state.loadingLink,
-                            errorText = state.chartError?.asString(),
-                            onMetricChange = viewModel::selectHeatmapMetric,
-                            onRetry = { viewModel.refresh() },
-                        )
+                    AnimatedContent(
+                        targetState = state.viewMode,
+                        transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(150)) },
+                        label = "analytics-chart-mode",
+                    ) { mode ->
+                        if (mode == AnalyticsViewMode.TREND) {
+                            TrendChartCard(
+                                views = state.views,
+                                startAt = state.startAt,
+                                endAt = state.endAt,
+                                loading = state.loadingChart || state.loadingLink,
+                                errorText = state.chartError?.asString(),
+                                onRetry = { viewModel.refresh() },
+                            )
+                        } else {
+                            WeeklyHeatmapCard(
+                                data = state.heatmap,
+                                metric = state.heatmapMetric,
+                                loading = state.loadingChart || state.loadingLink,
+                                errorText = state.chartError?.asString(),
+                                onMetricChange = { metric ->
+                                    haptics.tick()
+                                    viewModel.selectHeatmapMetric(metric)
+                                },
+                                onRetry = { viewModel.refresh() },
+                            )
+                        }
                     }
                 }
 

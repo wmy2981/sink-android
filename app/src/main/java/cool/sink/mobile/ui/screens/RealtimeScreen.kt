@@ -77,6 +77,7 @@ import cool.sink.mobile.data.RealtimeLocation
 import cool.sink.mobile.data.RealtimeLogEvent
 import cool.sink.mobile.data.SinkRepository
 import cool.sink.mobile.ui.LocalSettings
+import cool.sink.mobile.ui.rememberAppHaptics
 import cool.sink.mobile.ui.asString
 import cool.sink.mobile.ui.layout.CenteredContentBox
 import cool.sink.mobile.ui.layout.LocalAppWidthClass
@@ -103,6 +104,7 @@ fun RealtimeScreen(
     val refreshSeconds = LocalSettings.current.realtimeRefreshSeconds.coerceIn(5, 60)
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
     val widthClass = LocalAppWidthClass.current
+    val haptics = rememberAppHaptics()
     val horizontalPadding = widthClass.horizontalPadding
 
     LaunchedEffect(lifecycleOwner, state.paused, refreshSeconds) {
@@ -124,15 +126,15 @@ fun RealtimeScreen(
                         if (state.paused) R.string.realtime_resume else R.string.realtime_pause,
                     )
                     if (state.paused) {
-                        FilledTonalIconButton(onClick = viewModel::togglePaused) {
+                        FilledTonalIconButton(onClick = { haptics.tick(); viewModel.togglePaused() }) {
                             Icon(Icons.Rounded.PlayArrow, contentDescription = pauseDesc)
                         }
                     } else {
-                        IconButton(onClick = viewModel::togglePaused) {
+                        IconButton(onClick = { haptics.tick(); viewModel.togglePaused() }) {
                             Icon(Icons.Rounded.Pause, contentDescription = pauseDesc)
                         }
                     }
-                    IconButton(onClick = { viewModel.refresh() }) {
+                    IconButton(onClick = { haptics.tap(); viewModel.refresh() }) {
                         Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.action_retry))
                     }
                     IconButton(onClick = onSettings) {
@@ -504,8 +506,9 @@ private fun RealtimeEventCard(
     onClickSlug: () -> Unit,
 ) {
     val flag = remember(event.country) {
-        event.country?.takeIf { it.isNotBlank() }?.let { countryFlag(it) } ?: "🌐"
+        event.country?.takeIf { it.length == 2 && it.all(Char::isLetter) }?.let { countryFlag(it) }
     }
+    val haptics = rememberAppHaptics()
     val details = remember(event) {
         listOfNotNull(
             event.domain?.takeIf { it.isNotBlank() },
@@ -528,9 +531,12 @@ private fun RealtimeEventCard(
     }
 
     Card(
-        onClick = onClickSlug,
+        onClick = {
+            haptics.tap()
+            onClickSlug()
+        },
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        shape = RoundedCornerShape(18.dp),
+        shape = MaterialTheme.shapes.large,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -538,7 +544,24 @@ private fun RealtimeEventCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(text = flag, style = MaterialTheme.typography.headlineSmall)
+            if (flag != null) {
+                Text(text = flag, style = MaterialTheme.typography.headlineSmall)
+            } else {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.size(34.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.Public,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+            }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
