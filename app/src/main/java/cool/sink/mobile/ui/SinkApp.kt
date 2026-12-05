@@ -9,26 +9,34 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.FactCheck
 import androidx.compose.material.icons.rounded.Analytics
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailDefaults
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -39,11 +47,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -71,6 +82,7 @@ import cool.sink.mobile.ui.theme.SinkTheme
 
 private object Routes {
     const val CONNECT = "connect"
+    const val MAIN = "main"
     const val LINKS = "links"
     const val ANALYTICS = "analytics"
     const val REALTIME = "realtime"
@@ -94,8 +106,6 @@ private val TopLevelDestinations = listOf(
     TopLevelDestination(Routes.CHECK, R.string.nav_check, Icons.AutoMirrored.Rounded.FactCheck),
     TopLevelDestination(Routes.MIGRATE, R.string.nav_migrate, Icons.Rounded.Storage),
 )
-
-private val TopLevelRoutes = TopLevelDestinations.mapTo(HashSet()) { it.route }
 
 val LocalSettings = compositionLocalOf { Settings() }
 
@@ -135,280 +145,290 @@ fun SinkApp(container: AppContainer) {
                 modifier = Modifier.fillMaxSize(),
                 color = MaterialTheme.colorScheme.background,
             ) {
-                val navController = rememberNavController()
+                val rootNavController = rememberNavController()
                 val startDestination = remember {
-                    if (current.isConnected) Routes.LINKS else Routes.CONNECT
+                    if (current.isConnected) Routes.MAIN else Routes.CONNECT
                 }
-                val backStackEntry by navController.currentBackStackEntryAsState()
-                val currentRoute = backStackEntry?.destination?.route
-                val showTopLevelNav = currentRoute in TopLevelRoutes
-                val useNavigationRail = widthClass.isWide && showTopLevelNav
 
-                Scaffold(
-                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                    bottomBar = {
-                        if (showTopLevelNav && !widthClass.isWide) {
-                            NavigationBar {
-                                TopLevelDestinations.forEach { destination ->
-                                    val selected = backStackEntry?.destination?.hierarchy?.any {
-                                        it.route == destination.route
-                                    } == true
-                                    NavigationBarItem(
-                                        selected = selected,
-                                        onClick = { navController.navigateTopLevel(destination.route) },
-                                        icon = {
-                                            Icon(
-                                                imageVector = destination.icon,
-                                                contentDescription = null,
-                                            )
-                                        },
-                                        label = {
-                                            Text(
-                                                text = stringResource(destination.labelRes),
-                                                maxLines = 1,
-                                                softWrap = false,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        },
-                                    )
-                                }
-                            }
-                        }
+                NavHost(
+                    navController = rootNavController,
+                    startDestination = startDestination,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clipToBounds(),
+                    enterTransition = {
+                        slideInHorizontally(animationSpec = tween(240)) { fullWidth -> fullWidth }
                     },
-                ) { innerPadding ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(innerPadding)
-                            .consumeWindowInsets(innerPadding),
-                    ) {
-                        if (useNavigationRail) {
-                            NavigationRail(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            ) {
-                                TopLevelDestinations.forEach { destination ->
-                                    val selected = backStackEntry?.destination?.hierarchy?.any {
-                                        it.route == destination.route
-                                    } == true
-                                    NavigationRailItem(
-                                        selected = selected,
-                                        onClick = { navController.navigateTopLevel(destination.route) },
-                                        icon = {
-                                            Icon(
-                                                imageVector = destination.icon,
-                                                contentDescription = null,
-                                            )
-                                        },
-                                        label = {
-                                            Text(
-                                                text = stringResource(destination.labelRes),
-                                                maxLines = 1,
-                                                softWrap = false,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        },
-                                    )
-                                }
-                                Spacer(Modifier.weight(1f))
-                                NavigationRailItem(
-                                    selected = currentRoute == Routes.SETTINGS,
-                                    onClick = { navController.navigate(Routes.SETTINGS) },
-                                    icon = {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Settings,
-                                            contentDescription = stringResource(R.string.cd_settings),
-                                        )
-                                    },
-                                    label = {
-                                        Text(
-                                            text = stringResource(R.string.settings_title),
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    },
-                                )
-                            }
-                            VerticalDivider(
-                                modifier = Modifier.fillMaxHeight(),
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                            )
-                        }
-
-                        NavHost(
-                            navController = navController,
-                            startDestination = startDestination,
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight(),
-                            enterTransition = {
-                                if (targetState.destination.route in TopLevelRoutes && initialState.destination.route in TopLevelRoutes) {
-                                    fadeIn(animationSpec = tween(180))
-                                } else {
-                                    slideInHorizontally(animationSpec = tween(240)) { fullWidth -> fullWidth }
+                    exitTransition = {
+                        slideOutHorizontally(animationSpec = tween(240)) { fullWidth -> -fullWidth / 4 } +
+                            fadeOut(animationSpec = tween(180))
+                    },
+                    popEnterTransition = {
+                        slideInHorizontally(animationSpec = tween(240)) { fullWidth -> -fullWidth / 4 } +
+                            fadeIn(animationSpec = tween(180))
+                    },
+                    popExitTransition = {
+                        slideOutHorizontally(animationSpec = tween(240)) { fullWidth -> fullWidth }
+                    },
+                ) {
+                    composable(Routes.CONNECT) {
+                        ConnectScreen(
+                            repository = container.repository,
+                            onConnected = {
+                                rootNavController.navigate(Routes.MAIN) {
+                                    popUpTo(Routes.CONNECT) { inclusive = true }
+                                    launchSingleTop = true
                                 }
                             },
-                            exitTransition = {
-                                if (targetState.destination.route in TopLevelRoutes && initialState.destination.route in TopLevelRoutes) {
-                                    fadeOut(animationSpec = tween(150))
-                                } else {
-                                    slideOutHorizontally(animationSpec = tween(240)) { fullWidth -> -fullWidth / 4 } +
-                                        fadeOut(animationSpec = tween(180))
+                        )
+                    }
+
+                    composable(Routes.MAIN) { mainEntry ->
+                        val refreshSignal by mainEntry.savedStateHandle
+                            .getStateFlow("links_refresh", false)
+                            .collectAsStateWithLifecycle()
+                        MainShell(
+                            container = container,
+                            refreshSignal = refreshSignal,
+                            onRefreshHandled = { mainEntry.savedStateHandle["links_refresh"] = false },
+                            onCreate = { rootNavController.navigate("edit") },
+                            onEdit = { slug ->
+                                rootNavController.navigate("edit?slug=${Uri.encode(slug)}")
+                            },
+                            onAnalytics = { slug ->
+                                rootNavController.navigate("analytics/link?slug=${Uri.encode(slug)}")
+                            },
+                            onSettings = { rootNavController.navigate(Routes.SETTINGS) },
+                        )
+                    }
+
+                    composable(
+                        route = Routes.LINK_ANALYTICS,
+                        arguments = listOf(
+                            navArgument("slug") {
+                                type = NavType.StringType
+                                nullable = false
+                            },
+                        ),
+                    ) { entry ->
+                        val slug = entry.arguments?.getString("slug").orEmpty()
+                        val refreshSignal by entry.savedStateHandle
+                            .getStateFlow("links_refresh", false)
+                            .collectAsStateWithLifecycle()
+                        AnalyticsScreen(
+                            repository = container.repository,
+                            slug = slug,
+                            refreshSignal = refreshSignal,
+                            onRefreshHandled = { entry.savedStateHandle["links_refresh"] = false },
+                            onBack = { rootNavController.popBackStack() },
+                            onEditLink = { targetSlug ->
+                                rootNavController.navigate("edit?slug=${Uri.encode(targetSlug)}")
+                            },
+                        )
+                    }
+
+                    composable(
+                        route = Routes.EDIT,
+                        arguments = listOf(
+                            navArgument("slug") {
+                                type = NavType.StringType
+                                nullable = true
+                                defaultValue = null
+                            },
+                        ),
+                    ) { entry ->
+                        val slug = entry.arguments?.getString("slug")
+                        LinkEditScreen(
+                            repository = container.repository,
+                            slug = slug,
+                            onBack = { rootNavController.popBackStack() },
+                            onSaved = {
+                                rootNavController.previousBackStackEntry
+                                    ?.savedStateHandle
+                                    ?.set("links_refresh", true)
+                                rootNavController.popBackStack()
+                            },
+                        )
+                    }
+
+                    composable(Routes.SETTINGS) {
+                        SettingsScreen(
+                            repository = container.repository,
+                            settingsStore = container.settingsStore,
+                            onBack = { rootNavController.popBackStack() },
+                            onDisconnected = {
+                                rootNavController.navigate(Routes.CONNECT) {
+                                    popUpTo(0) { inclusive = true }
+                                    launchSingleTop = true
                                 }
                             },
-                            popEnterTransition = {
-                                if (targetState.destination.route in TopLevelRoutes && initialState.destination.route in TopLevelRoutes) {
-                                    fadeIn(animationSpec = tween(180))
-                                } else {
-                                    slideInHorizontally(animationSpec = tween(240)) { fullWidth -> -fullWidth / 4 } +
-                                        fadeIn(animationSpec = tween(180))
-                                }
-                            },
-                            popExitTransition = {
-                                if (targetState.destination.route in TopLevelRoutes && initialState.destination.route in TopLevelRoutes) {
-                                    fadeOut(animationSpec = tween(150))
-                                } else {
-                                    slideOutHorizontally(animationSpec = tween(240)) { fullWidth -> fullWidth }
-                                }
-                            },
-                        ) {
-                            composable(Routes.CONNECT) {
-                                ConnectScreen(
-                                    repository = container.repository,
-                                    onConnected = {
-                                        navController.navigate(Routes.LINKS) {
-                                            popUpTo(Routes.CONNECT) { inclusive = true }
-                                            launchSingleTop = true
-                                        }
-                                    },
-                                )
-                            }
-
-                            composable(Routes.LINKS) { entry ->
-                                val refreshSignal by entry.savedStateHandle
-                                    .getStateFlow("links_refresh", false)
-                                    .collectAsStateWithLifecycle()
-                                LinksScreen(
-                                    repository = container.repository,
-                                    refreshSignal = refreshSignal,
-                                    onRefreshHandled = { entry.savedStateHandle["links_refresh"] = false },
-                                    onCreate = { navController.navigate("edit") },
-                                    onEdit = { slug ->
-                                        navController.navigate("edit?slug=${Uri.encode(slug)}")
-                                    },
-                                    onAnalytics = { slug ->
-                                        navController.navigate("analytics/link?slug=${Uri.encode(slug)}")
-                                    },
-                                    onSettings = { navController.navigate(Routes.SETTINGS) },
-                                )
-                            }
-
-                            composable(Routes.ANALYTICS) {
-                                AnalyticsScreen(
-                                    repository = container.repository,
-                                    onSettings = { navController.navigate(Routes.SETTINGS) },
-                                    onOpenLinkAnalytics = { slug ->
-                                        navController.navigate("analytics/link?slug=${Uri.encode(slug)}")
-                                    },
-                                )
-                            }
-
-                            composable(Routes.REALTIME) {
-                                RealtimeScreen(
-                                    repository = container.repository,
-                                    onSettings = { navController.navigate(Routes.SETTINGS) },
-                                    onOpenLinkAnalytics = { slug ->
-                                        navController.navigate("analytics/link?slug=${Uri.encode(slug)}")
-                                    },
-                                )
-                            }
-
-                            composable(Routes.CHECK) {
-                                LinkCheckScreen(
-                                    repository = container.repository,
-                                    onSettings = { navController.navigate(Routes.SETTINGS) },
-                                    onEditLink = { slug ->
-                                        navController.navigate("edit?slug=${Uri.encode(slug)}")
-                                    },
-                                    onAnalyticsLink = { slug ->
-                                        navController.navigate("analytics/link?slug=${Uri.encode(slug)}")
-                                    },
-                                )
-                            }
-
-                            composable(Routes.MIGRATE) {
-                                MigrateScreen(
-                                    repository = container.repository,
-                                    onSettings = { navController.navigate(Routes.SETTINGS) },
-                                )
-                            }
-
-                            composable(
-                                route = Routes.LINK_ANALYTICS,
-                                arguments = listOf(
-                                    navArgument("slug") {
-                                        type = NavType.StringType
-                                        nullable = false
-                                    },
-                                ),
-                            ) { entry ->
-                                val slug = entry.arguments?.getString("slug").orEmpty()
-                                val refreshSignal by entry.savedStateHandle
-                                    .getStateFlow("links_refresh", false)
-                                    .collectAsStateWithLifecycle()
-                                AnalyticsScreen(
-                                    repository = container.repository,
-                                    slug = slug,
-                                    refreshSignal = refreshSignal,
-                                    onRefreshHandled = { entry.savedStateHandle["links_refresh"] = false },
-                                    onBack = { navController.popBackStack() },
-                                    onEditLink = { targetSlug ->
-                                        navController.navigate("edit?slug=${Uri.encode(targetSlug)}")
-                                    },
-                                )
-                            }
-
-                            composable(
-                                route = Routes.EDIT,
-                                arguments = listOf(
-                                    navArgument("slug") {
-                                        type = NavType.StringType
-                                        nullable = true
-                                        defaultValue = null
-                                    },
-                                ),
-                            ) { entry ->
-                                val slug = entry.arguments?.getString("slug")
-                                LinkEditScreen(
-                                    repository = container.repository,
-                                    slug = slug,
-                                    onBack = { navController.popBackStack() },
-                                    onSaved = {
-                                        navController.previousBackStackEntry
-                                            ?.savedStateHandle
-                                            ?.set("links_refresh", true)
-                                        navController.popBackStack()
-                                    },
-                                )
-                            }
-
-                            composable(Routes.SETTINGS) {
-                                SettingsScreen(
-                                    repository = container.repository,
-                                    settingsStore = container.settingsStore,
-                                    onBack = { navController.popBackStack() },
-                                    onDisconnected = {
-                                        navController.navigate(Routes.CONNECT) {
-                                            popUpTo(0) { inclusive = true }
-                                            launchSingleTop = true
-                                        }
-                                    },
-                                )
-                            }
-                        }
+                        )
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun MainShell(
+    container: AppContainer,
+    refreshSignal: Boolean,
+    onRefreshHandled: () -> Unit,
+    onCreate: () -> Unit,
+    onEdit: (String) -> Unit,
+    onAnalytics: (String) -> Unit,
+    onSettings: () -> Unit,
+) {
+    val widthClass = LocalAppWidthClass.current
+    val topLevelNavController = rememberNavController()
+    val backStackEntry by topLevelNavController.currentBackStackEntryAsState()
+
+    val tabContent: @Composable (Modifier) -> Unit = { modifier ->
+        NavHost(
+            navController = topLevelNavController,
+            startDestination = Routes.LINKS,
+            modifier = modifier.clipToBounds(),
+            enterTransition = { fadeIn(animationSpec = tween(180)) },
+            exitTransition = { fadeOut(animationSpec = tween(150)) },
+            popEnterTransition = { fadeIn(animationSpec = tween(180)) },
+            popExitTransition = { fadeOut(animationSpec = tween(150)) },
+        ) {
+            composable(Routes.LINKS) {
+                LinksScreen(
+                    repository = container.repository,
+                    refreshSignal = refreshSignal,
+                    onRefreshHandled = onRefreshHandled,
+                    onCreate = onCreate,
+                    onEdit = onEdit,
+                    onAnalytics = onAnalytics,
+                    onSettings = onSettings,
+                )
+            }
+
+            composable(Routes.ANALYTICS) {
+                AnalyticsScreen(
+                    repository = container.repository,
+                    onSettings = onSettings,
+                    onOpenLinkAnalytics = onAnalytics,
+                )
+            }
+
+            composable(Routes.REALTIME) {
+                RealtimeScreen(
+                    repository = container.repository,
+                    onSettings = onSettings,
+                    onOpenLinkAnalytics = onAnalytics,
+                )
+            }
+
+            composable(Routes.CHECK) {
+                LinkCheckScreen(
+                    repository = container.repository,
+                    onSettings = onSettings,
+                    onEditLink = onEdit,
+                    onAnalyticsLink = onAnalytics,
+                )
+            }
+
+            composable(Routes.MIGRATE) {
+                MigrateScreen(
+                    repository = container.repository,
+                    onSettings = onSettings,
+                )
+            }
+        }
+    }
+
+    if (widthClass.isWide) {
+        Row(modifier = Modifier.fillMaxSize()) {
+            NavigationRail(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                windowInsets = NavigationRailDefaults.windowInsets
+                    .union(WindowInsets.displayCutout.only(WindowInsetsSides.Start)),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    TopLevelDestinations.forEach { destination ->
+                        val selected = backStackEntry?.destination?.hierarchy?.any {
+                            it.route == destination.route
+                        } == true
+                        NavigationRailItem(
+                            selected = selected,
+                            onClick = { topLevelNavController.navigateTopLevel(destination.route) },
+                            icon = {
+                                Icon(
+                                    imageVector = destination.icon,
+                                    contentDescription = null,
+                                )
+                            },
+                            label = {
+                                Text(
+                                    text = stringResource(destination.labelRes),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+            VerticalDivider(
+                modifier = Modifier.fillMaxHeight(),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+            )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start)),
+            ) {
+                tabContent(Modifier.fillMaxSize())
+            }
+        }
+    } else {
+        Scaffold(
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            bottomBar = {
+                NavigationBar {
+                    TopLevelDestinations.forEach { destination ->
+                        val selected = backStackEntry?.destination?.hierarchy?.any {
+                            it.route == destination.route
+                        } == true
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = { topLevelNavController.navigateTopLevel(destination.route) },
+                            icon = {
+                                Icon(
+                                    imageVector = destination.icon,
+                                    contentDescription = null,
+                                )
+                            },
+                            label = {
+                                Text(
+                                    text = stringResource(destination.labelRes),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                        )
+                    }
+                }
+            },
+        ) { innerPadding ->
+            tabContent(
+                Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .consumeWindowInsets(innerPadding),
+            )
         }
     }
 }
