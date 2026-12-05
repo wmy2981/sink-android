@@ -8,8 +8,10 @@ import cool.sink.mobile.data.Link
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -45,9 +47,20 @@ sealed interface ImportParseResult {
 }
 
 fun parseAndValidateImportJson(rawJson: String): ImportParseResult {
-    val parsed = runCatching {
-        exportJson.decodeFromString(ExportLinksResponse.serializer(), rawJson)
-    }.getOrNull() ?: return ImportParseResult.InvalidJson
+    val element = runCatching { exportJson.parseToJsonElement(rawJson) }.getOrNull()
+        ?: return ImportParseResult.InvalidJson
+
+    val parsed = when (element) {
+        is JsonArray -> runCatching {
+            val links = exportJson.decodeFromJsonElement(ListSerializer(Link.serializer()), element)
+            ExportLinksResponse(version = "1.0", count = links.size, links = links)
+        }.getOrNull()
+        is JsonObject -> runCatching {
+            val decoded = exportJson.decodeFromJsonElement(ExportLinksResponse.serializer(), element)
+            decoded.copy(version = decoded.version.ifBlank { "1.0" })
+        }.getOrNull()
+        else -> null
+    } ?: return ImportParseResult.InvalidJson
 
     if (parsed.links.isEmpty()) {
         return ImportParseResult.MissingLinks
@@ -102,7 +115,7 @@ fun serializeFailedImportLinks(
         put("version", JsonPrimitive("1.0"))
         put("exportedAt", JsonPrimitive(now.toString()))
         put("count", JsonPrimitive(objects.size))
-        put("links", kotlinx.serialization.json.JsonArray(objects))
+        put("links", JsonArray(objects))
     }
     return exportJson.encodeToString(JsonObject.serializer(), wrapper)
 }
