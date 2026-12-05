@@ -29,8 +29,25 @@ class SinkRepository(
         apiFactory.create(baseUrl, token).verify()
     }
 
+    suspend fun verifyCurrent(): VerifyResponse = wrap {
+        val current = settingsStore.current()
+        if (!current.isConnected) throw SinkException(UiText(R.string.error_not_connected))
+        val info = apiFactory.create(current.baseUrl, current.token).verify()
+        saveConnection(current.baseUrl, current.token, info)
+        info
+    }
+
     suspend fun saveConnection(baseUrl: String, token: String, verify: VerifyResponse) {
-        settingsStore.saveConnection(baseUrl, token, verify.userEmail, verify.authMethod)
+        settingsStore.saveConnection(
+            baseUrl = baseUrl,
+            token = token,
+            email = verify.userEmail,
+            authMethod = verify.authMethod,
+            accessEnabled = verify.accessEnabled,
+            isAdmin = verify.isAdmin,
+            defaultDisableOg = verify.disableOg,
+            defaultRedirectWithQuery = verify.redirectWithQuery,
+        )
     }
 
     suspend fun listLinks(
@@ -38,9 +55,19 @@ class SinkRepository(
         sort: String = "newest",
         status: String = "active",
         tag: String? = null,
+        domain: String? = null,
+        owner: String? = null,
         limit: Int = 30,
     ): LinkList = wrap {
-        api().listLinks(limit = limit, cursor = cursor, sort = sort, tag = tag, status = status)
+        api().listLinks(
+            limit = limit,
+            cursor = cursor,
+            sort = sort,
+            tag = tag,
+            domain = domain,
+            owner = owner,
+            status = status,
+        )
     }
 
     /**
@@ -53,6 +80,8 @@ class SinkRepository(
         matchMode: TagMatchMode,
         sort: String = "newest",
         status: String = "active",
+        domain: String? = null,
+        owner: String? = null,
         pageSize: Int = 20,
         pageState: MultiTagPageState? = null,
         tagCounts: List<TagCount> = emptyList(),
@@ -69,6 +98,8 @@ class SinkRepository(
                 tags = tags,
                 sort = sort,
                 status = status,
+                domain = domain,
+                owner = owner,
                 pageSize = pageSize,
                 initialState = pageState as? MultiTagPageState.AllTags,
                 tagCounts = tagCounts,
@@ -77,6 +108,8 @@ class SinkRepository(
                 tags = tags,
                 sort = sort,
                 status = status,
+                domain = domain,
+                owner = owner,
                 pageSize = pageSize,
                 initialState = pageState as? MultiTagPageState.AnyTags,
             )
@@ -87,6 +120,8 @@ class SinkRepository(
         tags: Set<String>,
         sort: String,
         status: String,
+        domain: String?,
+        owner: String?,
         pageSize: Int,
         initialState: MultiTagPageState.AllTags?,
         tagCounts: List<TagCount>,
@@ -115,6 +150,8 @@ class SinkRepository(
                     cursor = cursor,
                     sort = sort,
                     tag = state.pivotTag,
+                    domain = domain,
+                    owner = owner,
                     status = status,
                 )
             }
@@ -141,6 +178,8 @@ class SinkRepository(
         tags: Set<String>,
         sort: String,
         status: String,
+        domain: String?,
+        owner: String?,
         pageSize: Int,
         initialState: MultiTagPageState.AnyTags?,
     ): MultiTagPageResult {
@@ -161,6 +200,8 @@ class SinkRepository(
                             cursor = stream.cursor,
                             sort = sort,
                             tag = tag,
+                            domain = domain,
+                            owner = owner,
                             status = status,
                         )
                     }
@@ -196,13 +237,17 @@ class SinkRepository(
         return MultiTagPageResult(emitted, nextState, listComplete)
     }
 
-    suspend fun searchLinks(query: String): List<SearchItem> {
+    suspend fun searchLinks(
+        query: String,
+        domain: String? = null,
+        owner: String? = null,
+    ): List<SearchItem> {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return emptyList()
         return if (trimmed.any { it.code > 127 }) {
-            searchLinksLocally(trimmed)
+            searchLinksLocally(trimmed, domain = domain, owner = owner)
         } else {
-            wrap { api().searchLinks(query = trimmed) }
+            wrap { api().searchLinks(query = trimmed, domain = domain, owner = owner) }
         }
     }
 
@@ -211,14 +256,25 @@ class SinkRepository(
      * and SQL LIKE over the raw URL cannot match the decoded text a user types. Scan every link
      * page by page and match against decoded fields instead. Capped to keep it bounded.
      */
-    private suspend fun searchLinksLocally(query: String): List<SearchItem> {
+    private suspend fun searchLinksLocally(
+        query: String,
+        domain: String? = null,
+        owner: String? = null,
+    ): List<SearchItem> {
         val results = LinkedHashMap<String, SearchItem>()
         var cursor: String? = null
         var pages = 0
         while (pages < 15 && results.size < 50) {
             currentCoroutineContext().ensureActive()
             val page = wrap {
-                api().listLinks(limit = 200, cursor = cursor, sort = "newest", status = "all")
+                api().listLinks(
+                    limit = 200,
+                    cursor = cursor,
+                    sort = "newest",
+                    domain = domain,
+                    owner = owner,
+                    status = "all",
+                )
             }
             page.links
                 .asSequence()
@@ -228,6 +284,7 @@ class SinkRepository(
                     results[link.slug] = SearchItem(
                         slug = link.slug,
                         url = link.url,
+                        domain = link.domain,
                         comment = link.comment,
                         tags = link.tags,
                     )
@@ -242,11 +299,21 @@ class SinkRepository(
 
     suspend fun tags(): List<TagCount> = wrap { api().tags() }
 
+    suspend fun owners(): List<LinkOwner> = wrap { api().owners() }
+
+    suspend fun setLinkOwner(slug: String, ownerEmail: String?): SetLinkOwnerResponse = wrap {
+        api().setLinkOwner(SetLinkOwnerPayload(slug = slug, ownerEmail = ownerEmail))
+    }
+
     suspend fun countLinks(
         status: String = "active",
         tag: String? = null,
+        domain: String? = null,
+        owner: String? = null,
         query: String? = null,
-    ): Int = wrap { api().countLinks(status = status, tag = tag, query = query).count }
+    ): Int = wrap {
+        api().countLinks(status = status, tag = tag, domain = domain, owner = owner, query = query).count
+    }
 
     suspend fun linkCounters(ids: List<String>): List<LinkCounters> {
         if (ids.isEmpty()) return emptyList()
@@ -256,10 +323,11 @@ class SinkRepository(
     suspend fun statsCounters(
         id: String? = null,
         slug: String? = null,
+        domain: String? = null,
         startAt: Long? = null,
         endAt: Long? = null,
     ): LinkCounters = wrap {
-        api().statsCounters(id = id, slug = slug, startAt = startAt, endAt = endAt)
+        api().statsCounters(id = id, slug = slug, domain = domain, startAt = startAt, endAt = endAt)
             .data?.firstOrNull() ?: LinkCounters()
     }
 
@@ -268,6 +336,7 @@ class SinkRepository(
         clientTimezone: String,
         id: String? = null,
         slug: String? = null,
+        domain: String? = null,
         startAt: Long? = null,
         endAt: Long? = null,
     ): List<ViewDataPoint> = wrap {
@@ -276,6 +345,7 @@ class SinkRepository(
             clientTimezone = clientTimezone,
             id = id,
             slug = slug,
+            domain = domain,
             startAt = startAt,
             endAt = endAt,
         ).data.orEmpty()
@@ -285,6 +355,7 @@ class SinkRepository(
         clientTimezone: String,
         id: String? = null,
         slug: String? = null,
+        domain: String? = null,
         startAt: Long? = null,
         endAt: Long? = null,
     ): List<HeatmapDataPoint> = wrap {
@@ -292,6 +363,7 @@ class SinkRepository(
             clientTimezone = clientTimezone,
             id = id,
             slug = slug,
+            domain = domain,
             startAt = startAt,
             endAt = endAt,
         ).data.orEmpty()
@@ -302,6 +374,7 @@ class SinkRepository(
         limit: Int = 50,
         id: String? = null,
         slug: String? = null,
+        domain: String? = null,
         startAt: Long? = null,
         endAt: Long? = null,
     ): List<MetricItem> = wrap {
@@ -310,6 +383,7 @@ class SinkRepository(
             limit = limit,
             id = id,
             slug = slug,
+            domain = domain,
             startAt = startAt,
             endAt = endAt,
         ).data.orEmpty()
@@ -318,19 +392,21 @@ class SinkRepository(
     suspend fun realtimeEvents(
         limit: Int = 100,
         slug: String? = null,
+        domain: String? = null,
         startAt: Long? = null,
         endAt: Long? = null,
     ): List<RealtimeLogEvent> = wrap {
-        api().realtimeEvents(limit = limit, slug = slug, startAt = startAt, endAt = endAt)
+        api().realtimeEvents(limit = limit, slug = slug, domain = domain, startAt = startAt, endAt = endAt)
     }
 
     suspend fun realtimeLocations(
         limit: Int = 50,
         slug: String? = null,
+        domain: String? = null,
         startAt: Long? = null,
         endAt: Long? = null,
     ): List<RealtimeLocation> = wrap {
-        api().realtimeLocations(limit = limit, slug = slug, startAt = startAt, endAt = endAt).data.orEmpty()
+        api().realtimeLocations(limit = limit, slug = slug, domain = domain, startAt = startAt, endAt = endAt).data.orEmpty()
     }
 
     suspend fun checkLinks(
@@ -356,8 +432,9 @@ class SinkRepository(
         startAt: Long? = null,
         endAt: Long? = null,
         slug: String? = null,
+        domain: String? = null,
     ): String = wrap {
-        api().exportAccessStats(startAt = startAt, endAt = endAt, slug = slug).use { it.string() }
+        api().exportAccessStats(startAt = startAt, endAt = endAt, slug = slug, domain = domain).use { it.string() }
     }
 
     suspend fun backup(): BackupResponse = wrap {
@@ -381,7 +458,9 @@ class SinkRepository(
 
     suspend fun editLink(payload: EditLinkPayload): Link = wrap { api().editLink(payload).link }
 
-    suspend fun deleteLink(slug: String) = wrap { api().deleteLink(DeleteLinkPayload(slug)) }
+    suspend fun deleteLink(slug: String, deleteAssets: Boolean = false) = wrap {
+        api().deleteLink(DeleteLinkPayload(slug = slug, deleteAssets = deleteAssets))
+    }
 
     suspend fun generateSlug(url: String): String = wrap { api().generateSlug(url).slug }
 
@@ -392,22 +471,29 @@ class SinkRepository(
 
     suspend fun generateOg(url: String, locale: String?): AiOgResponse = wrap { api().generateOg(url, locale) }
 
-    /** Uploads an OpenGraph image; the instance must have R2 configured. */
-    suspend fun uploadImage(slug: String, bytes: ByteArray, mimeType: String): String = wrap {
+    /** Uploads an OpenGraph image or custom favicon; the instance must have R2 configured. */
+    suspend fun uploadImage(
+        slug: String,
+        bytes: ByteArray,
+        mimeType: String,
+        kind: String = "image",
+    ): String = wrap {
         val extension = when (mimeType) {
             "image/jpeg" -> "jpg"
             "image/png" -> "png"
             "image/webp" -> "webp"
             "image/gif" -> "gif"
+            "image/x-icon", "image/vnd.microsoft.icon" -> "ico"
             else -> "img"
         }
         val file = MultipartBody.Part.createFormData(
             "file",
-            "image.$extension",
+            "$kind.$extension",
             bytes.toRequestBody(mimeType.toMediaType()),
         )
         val slugPart = slug.toRequestBody("text/plain".toMediaType())
-        api().uploadImage(file, slugPart).url
+        val kindPart = kind.toRequestBody("text/plain".toMediaType())
+        api().uploadImage(file, slugPart, kindPart).url
     }
 
     private suspend fun api(): SinkApi {

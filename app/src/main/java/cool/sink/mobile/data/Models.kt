@@ -3,26 +3,33 @@ package cool.sink.mobile.data
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+/** Sentinel owner filter value meaning "links with no owner", admin-only. */
+const val UNASSIGNED_OWNER = "__unassigned__"
+
 /** A short link as returned by the Sink API. Unknown fields are ignored while parsing. */
 @Serializable
 data class Link(
     val id: String? = null,
     val slug: String,
     val url: String,
+    val domain: String? = null,
     val comment: String? = null,
     val expiration: Long? = null,
     val title: String? = null,
     val description: String? = null,
     val image: String? = null,
+    val favicon: String? = null,
     val apple: String? = null,
     val google: String? = null,
     val cloaking: Boolean? = null,
     val redirectWithQuery: Boolean? = null,
+    val disableOg: Boolean? = null,
     val proxy: Boolean? = null,
     val password: String? = null,
     val unsafe: Boolean? = null,
     val geo: Map<String, String>? = null,
     val tags: List<String> = emptyList(),
+    val ownerEmail: String? = null,
     val createdAt: Long? = null,
     val updatedAt: Long? = null,
 ) {
@@ -47,6 +54,7 @@ data class LinkResponse(
 data class SearchItem(
     val slug: String,
     val url: String,
+    val domain: String? = null,
     val comment: String? = null,
     val tags: List<String> = emptyList(),
 )
@@ -55,6 +63,24 @@ data class SearchItem(
 data class TagCount(
     val name: String,
     @Serializable(with = TolerantIntSerializer::class) val count: Int = 0,
+)
+
+@Serializable
+data class LinkOwner(
+    val email: String? = null,
+    @Serializable(with = TolerantIntSerializer::class) val count: Int = 0,
+)
+
+@Serializable
+data class SetLinkOwnerPayload(
+    val slug: String,
+    val ownerEmail: String?,
+)
+
+@Serializable
+data class SetLinkOwnerResponse(
+    val slug: String = "",
+    val ownerEmail: String? = null,
 )
 
 @Serializable
@@ -117,6 +143,7 @@ data class RealtimeLogEvent(
     val id: String = "",
     val slug: String = "",
     val url: String = "",
+    val domain: String? = null,
     val os: String? = null,
     val browser: String? = null,
     val country: String? = null,
@@ -265,21 +292,27 @@ data class VerifyResponse(
     val userID: String = "",
     val userEmail: String = "",
     val accessEnabled: Boolean = false,
+    val isAdmin: Boolean = false,
+    val disableOg: Boolean = false,
+    val redirectWithQuery: Boolean = false,
 )
 
 @Serializable
 data class CreateLinkPayload(
     val url: String,
     val slug: String? = null,
+    val domain: String? = null,
     val comment: String? = null,
     val expiration: Long? = null,
     val title: String? = null,
     val description: String? = null,
     val image: String? = null,
+    val favicon: String? = null,
     val apple: String? = null,
     val google: String? = null,
     val cloaking: Boolean? = null,
     val redirectWithQuery: Boolean? = null,
+    val disableOg: Boolean? = null,
     val proxy: Boolean? = null,
     val unsafe: Boolean? = null,
     val password: String? = null,
@@ -296,15 +329,18 @@ data class CreateLinkPayload(
 data class EditLinkPayload(
     val url: String,
     val slug: String,
+    val domain: String? = null,
     val comment: String? = null,
     val expiration: Long? = null,
     val title: String? = null,
     val description: String? = null,
     val image: String? = null,
+    val favicon: String? = null,
     val apple: String? = null,
     val google: String? = null,
     val cloaking: Boolean? = null,
     val redirectWithQuery: Boolean? = null,
+    val disableOg: Boolean? = null,
     val proxy: Boolean? = null,
     val unsafe: Boolean? = null,
     val password: String? = null,
@@ -323,24 +359,30 @@ data class EditLinkPayload(
             apple: String?,
             google: String?,
             cloaking: Boolean,
-            redirectWithQuery: Boolean,
+            redirectWithQuery: Boolean?,
             proxy: Boolean,
             unsafe: Boolean,
             password: String?,
             geo: Map<String, String>?,
             tags: List<String>,
+            domain: String? = original.domain,
+            favicon: String? = original.favicon,
+            disableOg: Boolean? = original.disableOg,
         ) = EditLinkPayload(
             url = url,
             slug = original.slug,
+            domain = domain,
             comment = comment,
             expiration = expiration,
             title = title,
             description = description,
             image = image,
+            favicon = favicon,
             apple = apple,
             google = google,
             cloaking = cloaking,
             redirectWithQuery = redirectWithQuery,
+            disableOg = disableOg,
             proxy = proxy,
             unsafe = unsafe,
             password = password,
@@ -366,4 +408,7 @@ data class UploadImageResponse(
 )
 
 @Serializable
-data class DeleteLinkPayload(val slug: String)
+data class DeleteLinkPayload(
+    val slug: String,
+    val deleteAssets: Boolean = false,
+)

@@ -28,6 +28,10 @@ data class Settings(
     val token: String = "",
     val email: String = "",
     val authMethod: String = "",
+    val accessEnabled: Boolean = false,
+    val isAdmin: Boolean = false,
+    val defaultDisableOg: Boolean = false,
+    val defaultRedirectWithQuery: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = true,
     val themePalette: ThemePalette = ThemePalette.SINK_GREEN,
@@ -37,6 +41,7 @@ data class Settings(
     val showFavicons: Boolean = true,
 ) {
     val isConnected: Boolean get() = baseUrl.isNotBlank() && token.isNotBlank()
+    val showOwnerControls: Boolean get() = accessEnabled && isAdmin
 }
 
 /** Small persistent store for the instance credentials and UI preferences. */
@@ -55,6 +60,10 @@ class SettingsStore(context: Context) {
                 token = preferences[Keys.TOKEN].orEmpty(),
                 email = preferences[Keys.EMAIL].orEmpty(),
                 authMethod = preferences[Keys.AUTH_METHOD].orEmpty(),
+                accessEnabled = preferences[Keys.ACCESS_ENABLED] ?: false,
+                isAdmin = preferences[Keys.IS_ADMIN] ?: false,
+                defaultDisableOg = preferences[Keys.DEFAULT_DISABLE_OG] ?: false,
+                defaultRedirectWithQuery = preferences[Keys.DEFAULT_REDIRECT_WITH_QUERY] ?: false,
                 themeMode = preferences[Keys.THEME_MODE]
                     ?.let { stored -> ThemeMode.entries.firstOrNull { it.name == stored } }
                     ?: ThemeMode.SYSTEM,
@@ -71,12 +80,25 @@ class SettingsStore(context: Context) {
 
     suspend fun current(): Settings = settings.first()
 
-    suspend fun saveConnection(baseUrl: String, token: String, email: String, authMethod: String) {
+    suspend fun saveConnection(
+        baseUrl: String,
+        token: String,
+        email: String,
+        authMethod: String,
+        accessEnabled: Boolean = false,
+        isAdmin: Boolean = false,
+        defaultDisableOg: Boolean = false,
+        defaultRedirectWithQuery: Boolean = false,
+    ) {
         dataStore.edit { preferences ->
             preferences[Keys.BASE_URL] = baseUrl
             preferences[Keys.TOKEN] = token
             preferences[Keys.EMAIL] = email
             preferences[Keys.AUTH_METHOD] = authMethod
+            preferences[Keys.ACCESS_ENABLED] = accessEnabled
+            preferences[Keys.IS_ADMIN] = isAdmin
+            preferences[Keys.DEFAULT_DISABLE_OG] = defaultDisableOg
+            preferences[Keys.DEFAULT_REDIRECT_WITH_QUERY] = defaultRedirectWithQuery
         }
     }
 
@@ -119,6 +141,10 @@ class SettingsStore(context: Context) {
             preferences.remove(Keys.TOKEN)
             preferences.remove(Keys.EMAIL)
             preferences.remove(Keys.AUTH_METHOD)
+            preferences.remove(Keys.ACCESS_ENABLED)
+            preferences.remove(Keys.IS_ADMIN)
+            preferences.remove(Keys.DEFAULT_DISABLE_OG)
+            preferences.remove(Keys.DEFAULT_REDIRECT_WITH_QUERY)
         }
     }
 
@@ -127,6 +153,10 @@ class SettingsStore(context: Context) {
         val TOKEN = stringPreferencesKey("token")
         val EMAIL = stringPreferencesKey("email")
         val AUTH_METHOD = stringPreferencesKey("auth_method")
+        val ACCESS_ENABLED = booleanPreferencesKey("access_enabled")
+        val IS_ADMIN = booleanPreferencesKey("is_admin")
+        val DEFAULT_DISABLE_OG = booleanPreferencesKey("default_disable_og")
+        val DEFAULT_REDIRECT_WITH_QUERY = booleanPreferencesKey("default_redirect_with_query")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val THEME_PALETTE = stringPreferencesKey("theme_palette")
