@@ -88,6 +88,8 @@ import cool.sink.mobile.data.SinkRepository
 import cool.sink.mobile.data.ThemeMode
 import cool.sink.mobile.ui.components.ConfirmDialog
 import cool.sink.mobile.ui.components.SinkLogo
+import cool.sink.mobile.ui.layout.CenteredContentBox
+import cool.sink.mobile.ui.layout.LocalAppWidthClass
 import cool.sink.mobile.ui.rememberOpenUrl
 import cool.sink.mobile.ui.theme.ThemePalette
 import cool.sink.mobile.ui.vm.SettingsViewModel
@@ -107,6 +109,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     val openUrl = rememberOpenUrl()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
+    val widthClass = LocalAppWidthClass.current
     var showDisconnectDialog by remember { mutableStateOf(false) }
     val notConnected = stringResource(R.string.settings_not_connected)
     val notVerified = stringResource(R.string.settings_not_verified)
@@ -141,15 +144,18 @@ fun SettingsScreen(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .nestedScroll(scrollBehavior.nestedScrollConnection)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+        CenteredContentBox(
+            maxWidth = 720.dp,
+            modifier = Modifier.padding(innerPadding),
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .nestedScroll(scrollBehavior.nestedScrollConnection)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = widthClass.horizontalPadding, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                 shape = MaterialTheme.shapes.extraLarge,
@@ -416,6 +422,7 @@ fun SettingsScreen(
                 color = MaterialTheme.colorScheme.outline,
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
             )
+            }
         }
     }
 
@@ -492,11 +499,7 @@ private fun SwitchRow(
             )
         }
         Spacer(Modifier.width(8.dp))
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            enabled = enabled,
-        )
+        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
     }
 }
 
