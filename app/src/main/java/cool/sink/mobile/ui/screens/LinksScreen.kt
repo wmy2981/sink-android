@@ -24,6 +24,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Label
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Analytics
 import androidx.compose.material.icons.rounded.ArrowDropDown
@@ -34,21 +37,22 @@ import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.automirrored.rounded.Label
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.HourglassEmpty
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.ManageAccounts
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.People
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.QrCode2
-import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -63,7 +67,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -79,8 +82,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTopAppBarState
@@ -112,9 +115,8 @@ import cool.sink.mobile.data.SearchItem
 import cool.sink.mobile.data.SinkRepository
 import cool.sink.mobile.data.TagCount
 import cool.sink.mobile.data.TagMatchMode
+import cool.sink.mobile.data.UNASSIGNED_OWNER
 import cool.sink.mobile.ui.asString
-import cool.sink.mobile.ui.buildShortUrl
-import cool.sink.mobile.ui.components.ConfirmDialog
 import cool.sink.mobile.ui.components.EmptyState
 import cool.sink.mobile.ui.components.InfoRow
 import cool.sink.mobile.ui.components.LinkFavicon
@@ -130,6 +132,8 @@ import cool.sink.mobile.ui.vm.StatusFilter
 import cool.sink.mobile.util.decodeUrlForDisplay
 import cool.sink.mobile.util.formatDate
 import cool.sink.mobile.util.formatDateTime
+import cool.sink.mobile.util.shortLinkDisplay
+import cool.sink.mobile.util.shortLinkUrl
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
@@ -154,6 +158,7 @@ fun LinksScreen(
 
     var selectedLink by remember { mutableStateOf<Link?>(null) }
     var pendingDelete by remember { mutableStateOf<Link?>(null) }
+    var pendingReassignOwner by remember { mutableStateOf<Link?>(null) }
     var qrUrl by remember { mutableStateOf<String?>(null) }
     var showTagPicker by remember { mutableStateOf(false) }
 
@@ -168,7 +173,7 @@ fun LinksScreen(
     }
 
     fun copyLink(link: Link) {
-        copyToClipboard(context, context.getString(R.string.clip_label_short_link), buildShortUrl(state.baseUrl, link.slug))
+        copyToClipboard(context, context.getString(R.string.clip_label_short_link), shortLinkUrl(state.baseUrl, link.slug, link.domain))
         scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.snackbar_copied)) }
     }
 
@@ -275,6 +280,51 @@ fun LinksScreen(
                             },
                         )
                     }
+                    if (state.configuredDomains.isNotEmpty() || state.selectedDomain != null) {
+                        val allDomainsLabel = stringResource(R.string.filter_all_domains)
+                        val domainOptions = buildList<Pair<String?, String>> {
+                            add(null to allDomainsLabel)
+                            state.configuredDomains.forEach { domain -> add(domain to domain) }
+                            state.selectedDomain?.let { current ->
+                                if (state.configuredDomains.none { it.equals(current, ignoreCase = true) }) {
+                                    add(current to current)
+                                }
+                            }
+                        }
+                        ChipDropdown(
+                            label = state.selectedDomain ?: stringResource(R.string.filter_domain),
+                            icon = Icons.Rounded.Language,
+                            options = domainOptions,
+                            selectedOption = state.selectedDomain,
+                            onSelect = viewModel::onDomainChange,
+                            highlighted = state.selectedDomain != null,
+                        )
+                    }
+                    if (state.showOwnerControls && (state.owners.isNotEmpty() || state.selectedOwner != null)) {
+                        val allOwnersLabel = stringResource(R.string.filter_all_owners)
+                        val unassignedLabel = stringResource(R.string.owner_unassigned)
+                        val ownerOptions = buildList<Pair<String?, String>> {
+                            add(null to allOwnersLabel)
+                            state.owners.forEach { item ->
+                                val key = item.email ?: UNASSIGNED_OWNER
+                                val name = item.email ?: unassignedLabel
+                                add(key to "$name (${item.count})")
+                            }
+                        }
+                        val ownerChipLabel = when (val current = state.selectedOwner) {
+                            null -> stringResource(R.string.filter_owner)
+                            UNASSIGNED_OWNER -> unassignedLabel
+                            else -> current
+                        }
+                        ChipDropdown(
+                            label = ownerChipLabel,
+                            icon = Icons.Rounded.Person,
+                            options = ownerOptions,
+                            selectedOption = state.selectedOwner,
+                            onSelect = viewModel::onOwnerChange,
+                            highlighted = state.selectedOwner != null,
+                        )
+                    }
                 }
                 if (state.selectedTags.isNotEmpty()) {
                     Row(
@@ -356,7 +406,7 @@ fun LinksScreen(
                                             copyToClipboard(
                                                 context,
                                                 context.getString(R.string.clip_label_short_link),
-                                                buildShortUrl(state.baseUrl, item.slug),
+                                                shortLinkUrl(state.baseUrl, item.slug, item.domain),
                                             )
                                             scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.snackbar_copied)) }
                                         },
@@ -428,7 +478,9 @@ fun LinksScreen(
                             items(state.links, key = { it.slug }, contentType = { "link" }) { link ->
                                 LinkCard(
                                     link = link,
+                                    host = state.host,
                                     counters = link.id?.let { state.counters[it] },
+                                    showOwnerControls = state.showOwnerControls,
                                     onOpen = { selectedLink = link },
                                     onCopy = { copyLink(link) },
                                     onOpenTarget = {
@@ -437,10 +489,11 @@ fun LinksScreen(
                                         }
                                     },
                                     onShare = {
-                                        shareText(context, buildShortUrl(state.baseUrl, link.slug))
+                                        shareText(context, shortLinkUrl(state.baseUrl, link.slug, link.domain))
                                     },
                                     onEdit = { onEdit(link.slug) },
                                     onAnalytics = { onAnalytics(link.slug) },
+                                    onReassignOwner = { pendingReassignOwner = link },
                                     onDelete = { pendingDelete = link },
                                 )
                             }
@@ -477,12 +530,13 @@ fun LinksScreen(
     }
 
     selectedLink?.let { link ->
-        val shortUrl = buildShortUrl(state.baseUrl, link.slug)
+        val shortUrl = shortLinkUrl(state.baseUrl, link.slug, link.domain)
         LinkDetailSheet(
             link = link,
             counters = link.id?.let { state.counters[it] },
-            host = state.host,
+            host = link.domain ?: state.host,
             shortUrl = shortUrl,
+            showOwnerControls = state.showOwnerControls,
             onDismiss = { selectedLink = null },
             onCopy = { copyLink(link) },
             onOpen = { if (!openUrl(shortUrl)) scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.snackbar_no_browser)) } },
@@ -496,6 +550,10 @@ fun LinksScreen(
                 selectedLink = null
                 onAnalytics(link.slug)
             },
+            onReassignOwner = {
+                selectedLink = null
+                pendingReassignOwner = link
+            },
             onDelete = {
                 selectedLink = null
                 pendingDelete = link
@@ -504,14 +562,24 @@ fun LinksScreen(
     }
 
     pendingDelete?.let { link ->
-        ConfirmDialog(
-            title = stringResource(R.string.dialog_delete_title),
-            message = stringResource(R.string.dialog_delete_message, link.slug),
-            onConfirm = {
-                viewModel.delete(link)
+        DeleteLinkDialog(
+            slug = link.slug,
+            onConfirm = { deleteAssets ->
+                viewModel.delete(link, deleteAssets = deleteAssets)
                 pendingDelete = null
             },
             onDismiss = { pendingDelete = null },
+        )
+    }
+
+    pendingReassignOwner?.let { link ->
+        ReassignOwnerDialog(
+            link = link,
+            onConfirm = { email ->
+                viewModel.reassignOwner(link, email)
+                pendingReassignOwner = null
+            },
+            onDismiss = { pendingReassignOwner = null },
         )
     }
 
@@ -540,11 +608,12 @@ private fun ChipDropdown(
     options: List<Pair<String?, String>>,
     selectedOption: String?,
     onSelect: (String?) -> Unit,
+    highlighted: Boolean = true,
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         FilterChip(
-            selected = true,
+            selected = highlighted,
             onClick = { expanded = true },
             label = { Text(label) },
             leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
@@ -604,20 +673,31 @@ private fun ChipDropdown(
 @Composable
 private fun LinkCard(
     link: Link,
+    host: String,
     counters: LinkCounters?,
+    showOwnerControls: Boolean,
     onOpen: () -> Unit,
     onCopy: () -> Unit,
     onOpenTarget: () -> Unit,
     onShare: () -> Unit,
     onEdit: () -> Unit,
     onAnalytics: () -> Unit,
+    onReassignOwner: () -> Unit,
     onDelete: () -> Unit,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
-    val summary = remember(link.title, link.description, link.comment) {
-        link.title?.trim()?.takeIf { it.isNotEmpty() }
-            ?: link.description?.trim()?.takeIf { it.isNotEmpty() }
-            ?: link.comment?.trim()?.takeIf { it.isNotEmpty() }
+    val commentTitle = remember(link.comment) { link.comment?.trim()?.takeIf { it.isNotEmpty() } }
+    val shortDisplay = remember(host, link.slug, link.domain) {
+        if (!link.domain.isNullOrBlank()) shortLinkDisplay(host, link.slug, link.domain) else link.slug
+    }
+    val primaryTitle = commentTitle ?: shortDisplay
+    val subtitle = remember(commentTitle, shortDisplay, link.title, link.description) {
+        if (commentTitle != null) {
+            shortDisplay
+        } else {
+            link.title?.trim()?.takeIf { it.isNotEmpty() }
+                ?: link.description?.trim()?.takeIf { it.isNotEmpty() }
+        }
     }
     val createdDate = remember(link.createdAt) { formatDate(link.createdAt) ?: "-" }
     val expirationDate = remember(link.expiration) { link.expiration?.let { formatDate(it) ?: "-" } }
@@ -633,12 +713,12 @@ private fun LinkCard(
             modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 6.dp, bottom = 14.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                LinkFavicon(url = link.url, size = 40.dp)
+                LinkFavicon(url = link.url, size = 40.dp, customFavicon = link.favicon)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = link.slug,
+                            text = primaryTitle,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
@@ -669,12 +749,22 @@ private fun LinkCard(
                             }
                         }
                     }
-                    if (!summary.isNullOrEmpty()) {
+                    if (!subtitle.isNullOrEmpty()) {
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = summary,
+                            text = subtitle,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (showOwnerControls && !link.ownerEmail.isNullOrBlank()) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = link.ownerEmail,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -723,6 +813,16 @@ private fun LinkCard(
                                 onEdit()
                             },
                         )
+                        if (showOwnerControls) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.menu_reassign_owner)) },
+                                leadingIcon = { Icon(Icons.Rounded.ManageAccounts, contentDescription = null) },
+                                onClick = {
+                                    menuExpanded = false
+                                    onReassignOwner()
+                                },
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) },
                             leadingIcon = {
@@ -894,7 +994,7 @@ private fun SearchResultRow(
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = "$host/${item.slug}",
+                    text = shortLinkDisplay(host, item.slug, item.domain),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary,
                     maxLines = 1,
@@ -1087,6 +1187,7 @@ private fun LinkDetailSheet(
     counters: LinkCounters?,
     host: String,
     shortUrl: String,
+    showOwnerControls: Boolean,
     onDismiss: () -> Unit,
     onCopy: () -> Unit,
     onOpen: () -> Unit,
@@ -1094,6 +1195,7 @@ private fun LinkDetailSheet(
     onQrCode: () -> Unit,
     onEdit: () -> Unit,
     onAnalytics: () -> Unit,
+    onReassignOwner: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -1112,7 +1214,7 @@ private fun LinkDetailSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                LinkFavicon(url = link.url, size = 44.dp)
+                LinkFavicon(url = link.url, size = 44.dp, customFavicon = link.favicon)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -1170,6 +1272,12 @@ private fun LinkDetailSheet(
             InfoRow(stringResource(R.string.info_updated), formatDateTime(link.updatedAt) ?: "-")
             if (link.expiration != null) {
                 InfoRow(stringResource(R.string.info_expires), formatDateTime(link.expiration) ?: "-")
+            }
+            if (showOwnerControls) {
+                InfoRow(
+                    stringResource(R.string.filter_owner),
+                    link.ownerEmail?.takeIf { it.isNotBlank() } ?: stringResource(R.string.owner_unassigned),
+                )
             }
             if (counters != null) {
                 Surface(
@@ -1246,6 +1354,13 @@ private fun LinkDetailSheet(
                     Text(stringResource(R.string.action_analytics))
                 }
             }
+            if (showOwnerControls) {
+                OutlinedButton(onClick = onReassignOwner, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Rounded.ManageAccounts, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.menu_reassign_owner))
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -1263,4 +1378,102 @@ private fun LinkDetailSheet(
             )
         }
     }
+}
+
+@Composable
+private fun DeleteLinkDialog(
+    slug: String,
+    onConfirm: (deleteAssets: Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var deleteAssets by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.dialog_delete_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.dialog_delete_message, slug))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { deleteAssets = !deleteAssets }
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(
+                        checked = deleteAssets,
+                        onCheckedChange = { deleteAssets = it },
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.dialog_delete_assets_label),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(deleteAssets) }) {
+                Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun ReassignOwnerDialog(
+    link: Link,
+    onConfirm: (ownerEmail: String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var email by remember(link.slug, link.ownerEmail) { mutableStateOf(link.ownerEmail.orEmpty()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.dialog_owner_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.field_owner_email),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    if (email.isNotBlank()) {
+                        TextButton(onClick = { email = "" }) {
+                            Text(stringResource(R.string.action_unassign))
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = { email = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    placeholder = { Text("user@example.com") },
+                    supportingText = { Text(stringResource(R.string.field_owner_email_hint)) },
+                    shape = MaterialTheme.shapes.medium,
+                    colors = sinkTextFieldColors(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(email.trim().ifEmpty { null }) }) {
+                Text(stringResource(R.string.action_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        },
+    )
 }
