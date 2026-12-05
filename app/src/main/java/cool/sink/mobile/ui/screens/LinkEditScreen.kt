@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.AlertDialog
@@ -143,8 +144,11 @@ fun LinkEditScreen(
         if (!state.loading) {
             // Open the sections that already hold values, like the web editor does.
             linkSettingsExpanded = state.hasStoredPassword || state.cloaking ||
-                state.redirectWithQuery || state.proxy || state.unsafe
-            socialExpanded = state.title.isNotBlank() || state.description.isNotBlank() || state.image.isNotBlank()
+                state.redirectWithQuery != state.defaultRedirectWithQuery ||
+                state.disableOg != state.defaultDisableOg ||
+                state.proxy || state.unsafe
+            socialExpanded = state.title.isNotBlank() || state.description.isNotBlank() ||
+                state.image.isNotBlank() || state.favicon.isNotBlank()
             deviceExpanded = state.google.isNotBlank() || state.apple.isNotBlank()
             geoExpanded = state.geo.isNotEmpty()
         }
@@ -154,6 +158,9 @@ fun LinkEditScreen(
     }
     LaunchedEffect(state.geoError) {
         if (state.geoError != null) geoExpanded = true
+    }
+    LaunchedEffect(state.faviconError) {
+        if (state.faviconError != null) socialExpanded = true
     }
     LaunchedEffect(state.transientError) {
         state.transientError?.let { error ->
@@ -184,6 +191,27 @@ fun LinkEditScreen(
                     val mimeType = context.contentResolver.getType(uri)
                         ?.let { if (it == "image/jpg") "image/jpeg" else it }
                     viewModel.uploadImage(bytes, mimeType)
+                }
+            }
+        }
+    }
+
+    val faviconPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                val bytes = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.use { stream -> readAtMost(stream) }
+                    }.getOrNull()
+                }
+                if (bytes == null || bytes.isEmpty()) {
+                    viewModel.reportImageReadFailed()
+                } else {
+                    val mimeType = context.contentResolver.getType(uri)
+                        ?.let { if (it == "image/jpg") "image/jpeg" else it }
+                    viewModel.uploadFavicon(bytes, mimeType)
                 }
             }
         }
@@ -324,6 +352,57 @@ fun LinkEditScreen(
                     },
                 )
 
+                if (state.configuredDomains.isNotEmpty() || state.domain.isNotBlank()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = state.domain,
+                            onValueChange = viewModel::onDomainChange,
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text(stringResource(R.string.field_domain)) },
+                            placeholder = { Text(stringResource(R.string.field_domain_placeholder)) },
+                            singleLine = true,
+                            isError = state.domainError != null,
+                            supportingText = {
+                                Text(state.domainError?.asString() ?: stringResource(R.string.field_domain_hint))
+                            },
+                            shape = MaterialTheme.shapes.large,
+                            leadingIcon = { Icon(Icons.Rounded.Language, contentDescription = null) },
+                            trailingIcon = if (state.domain.isNotEmpty()) {
+                                {
+                                    IconButton(onClick = { viewModel.onDomainChange("") }) {
+                                        Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_clear))
+                                    }
+                                }
+                            } else {
+                                null
+                            },
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Uri,
+                                imeAction = ImeAction.Next,
+                            ),
+                        )
+                        if (state.configuredDomains.isNotEmpty()) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                FilterChip(
+                                    selected = state.domain.isBlank(),
+                                    onClick = { viewModel.onDomainChange("") },
+                                    label = { Text(stringResource(R.string.domain_all)) },
+                                )
+                                state.configuredDomains.forEach { domain ->
+                                    FilterChip(
+                                        selected = state.domain.equals(domain, ignoreCase = true),
+                                        onClick = { viewModel.onDomainChange(domain) },
+                                        label = { Text(domain) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 OutlinedCard(
                     onClick = { showDatePicker = true },
                     modifier = Modifier.fillMaxWidth(),
@@ -443,6 +522,12 @@ fun LinkEditScreen(
                         onCheckedChange = viewModel::onRedirectWithQueryChange,
                     )
                     SwitchRow(
+                        title = stringResource(R.string.field_disable_og),
+                        description = stringResource(R.string.field_disable_og_hint),
+                        checked = state.disableOg,
+                        onCheckedChange = viewModel::onDisableOgChange,
+                    )
+                    SwitchRow(
                         title = stringResource(R.string.field_cloaking),
                         description = stringResource(R.string.field_cloaking_hint),
                         checked = state.cloaking,
@@ -465,6 +550,11 @@ fun LinkEditScreen(
                         onValueChange = viewModel::onPasswordChange,
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text(stringResource(R.string.field_password)) },
+                        placeholder = if (state.hasStoredPassword && state.passwordInput == null && state.storedPasswordPlaceholder.isNotEmpty()) {
+                            { Text(state.storedPasswordPlaceholder) }
+                        } else {
+                            null
+                        },
                         singleLine = true,
                         shape = MaterialTheme.shapes.large,
                         visualTransformation = PasswordVisualTransformation(),
@@ -484,9 +574,16 @@ fun LinkEditScreen(
                             )
                         },
                         trailingIcon = {
-                            if (state.hasStoredPassword && state.passwordInput == null) {
-                                TextButton(onClick = viewModel::clearPassword) {
-                                    Text(stringResource(R.string.action_clear))
+                            when {
+                                state.hasStoredPassword && state.passwordInput == null -> {
+                                    TextButton(onClick = viewModel::clearPassword) {
+                                        Text(stringResource(R.string.action_clear_password))
+                                    }
+                                }
+                                state.hasStoredPassword && state.passwordInput == "" -> {
+                                    TextButton(onClick = viewModel::keepStoredPassword) {
+                                        Text(stringResource(R.string.action_keep_password))
+                                    }
                                 }
                             }
                         },
@@ -607,6 +704,66 @@ fun LinkEditScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
+                        }
+                    }
+
+                    Spacer(Modifier.height(4.dp))
+                    Text(stringResource(R.string.field_favicon), style = MaterialTheme.typography.titleSmall)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        if (state.faviconPreviewUrl != null) {
+                            RemoteImage(
+                                url = state.faviconPreviewUrl.orEmpty(),
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(MaterialTheme.shapes.small),
+                                contentDescription = stringResource(R.string.field_favicon),
+                            )
+                        }
+                        OutlinedTextField(
+                            value = state.favicon,
+                            onValueChange = viewModel::onFaviconChange,
+                            modifier = Modifier.weight(1f),
+                            placeholder = { Text(stringResource(R.string.field_favicon_placeholder)) },
+                            singleLine = true,
+                            isError = state.faviconError != null,
+                            supportingText = {
+                                Text(state.faviconError?.asString() ?: stringResource(R.string.field_favicon_hint))
+                            },
+                            shape = MaterialTheme.shapes.large,
+                            trailingIcon = if (state.favicon.isNotEmpty()) {
+                                {
+                                    IconButton(onClick = viewModel::clearFavicon) {
+                                        Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_clear))
+                                    }
+                                }
+                            } else {
+                                null
+                            },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+                        )
+                    }
+                    val canUploadFavicon = state.slug.isNotBlank() && !state.uploadingFavicon
+                    OutlinedButton(
+                        onClick = {
+                            faviconPicker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                            )
+                        },
+                        enabled = canUploadFavicon,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        if (state.uploadingFavicon) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.favicon_uploading))
+                        } else {
+                            Icon(Icons.Rounded.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.favicon_upload))
                         }
                     }
                 }
