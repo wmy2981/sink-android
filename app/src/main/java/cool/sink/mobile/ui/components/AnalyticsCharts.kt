@@ -39,7 +39,6 @@ import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -65,6 +64,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -107,6 +107,7 @@ import cool.sink.mobile.util.startOfLocalDayEpochSeconds
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 @Composable
 fun DateRangeSelector(
@@ -426,7 +427,7 @@ fun TrendChartBody(
                     .height(190.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 2.5.dp)
+                SinkLoadingIndicator(modifier = Modifier.size(36.dp))
             }
         }
 
@@ -734,7 +735,7 @@ fun WeeklyHeatmapCard(
                     modifier = Modifier.fillMaxWidth().height(170.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 2.5.dp)
+                    SinkLoadingIndicator(modifier = Modifier.size(36.dp))
                 }
 
                 errorText != null -> ErrorBannerCard(
@@ -877,7 +878,7 @@ fun MetricGroupCard(
                     modifier = Modifier.fillMaxWidth().height(110.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                    SinkLoadingIndicator(modifier = Modifier.size(32.dp))
                 }
 
                 errorText != null -> ErrorBannerCard(
@@ -924,6 +925,7 @@ fun MetricGroupCard(
 
     if (showFullSheet) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val sheetScope = rememberCoroutineScope()
         ModalBottomSheet(
             onDismissRequest = { showFullSheet = false },
             sheetState = sheetState,
@@ -952,8 +954,14 @@ fun MetricGroupCard(
                             dimension = selectedDimension,
                             onSlugClick = onSlugClick?.let { callback ->
                                 { slug ->
-                                    showFullSheet = false
-                                    callback(slug)
+                                    sheetScope.launch {
+                                        try {
+                                            sheetState.hide()
+                                        } finally {
+                                            showFullSheet = false
+                                            callback(slug)
+                                        }
+                                    }
                                 }
                             },
                         )
