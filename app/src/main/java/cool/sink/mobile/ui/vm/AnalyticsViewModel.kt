@@ -47,6 +47,7 @@ enum class MetricDimension(val apiType: String, @StringRes val labelRes: Int) {
     CITY("city", R.string.metric_city),
     REFERER("referer", R.string.metric_referer),
     SLUG("slug", R.string.metric_slug),
+    DOMAIN("domain", R.string.metric_domain),
     LANGUAGE("language", R.string.metric_language),
     TIMEZONE("timezone", R.string.metric_timezone),
     DEVICE("device", R.string.metric_device),
@@ -61,7 +62,7 @@ enum class MetricGroup(
     val dimensions: List<MetricDimension>,
 ) {
     LOCATION(R.string.metric_group_location, listOf(MetricDimension.COUNTRY, MetricDimension.REGION, MetricDimension.CITY)),
-    TRAFFIC(R.string.metric_group_traffic, listOf(MetricDimension.REFERER, MetricDimension.SLUG)),
+    TRAFFIC(R.string.metric_group_traffic, listOf(MetricDimension.REFERER, MetricDimension.SLUG, MetricDimension.DOMAIN)),
     LOCALE(R.string.metric_group_locale, listOf(MetricDimension.LANGUAGE, MetricDimension.TIMEZONE)),
     DEVICE(R.string.metric_group_device, listOf(MetricDimension.DEVICE, MetricDimension.DEVICE_TYPE)),
     BROWSER(R.string.metric_group_browser, listOf(MetricDimension.OS, MetricDimension.BROWSER, MetricDimension.BROWSER_TYPE)),
@@ -82,6 +83,8 @@ class AnalyticsViewModel(
         val startAt: Long = 0L,
         val endAt: Long = 0L,
         val selectedSlugs: List<String> = emptyList(),
+        val selectedDomain: String? = null,
+        val configuredDomains: List<String> = emptyList(),
         val viewMode: AnalyticsViewMode = AnalyticsViewMode.TREND,
         val heatmapMetric: HeatmapMetric = HeatmapMetric.VISITS,
         val loadingLink: Boolean = false,
@@ -134,6 +137,7 @@ class AnalyticsViewModel(
         if (targetSlug != null) {
             loadLinkAndStats(targetSlug)
         } else {
+            loadConfiguredDomains()
             refreshAll()
         }
     }
@@ -177,6 +181,31 @@ class AnalyticsViewModel(
             )
         }
         refreshAll()
+    }
+
+    fun onSelectedDomainChange(domain: String?) {
+        if (_state.value.isLinkDetail) return
+        val normalized = domain?.trim()?.takeIf { it.isNotEmpty() }
+        if (normalized == _state.value.selectedDomain) return
+        _state.update {
+            it.copy(
+                selectedDomain = normalized,
+                metricsCache = emptyMap(),
+                metricErrors = emptyMap(),
+            )
+        }
+        refreshAll()
+    }
+
+    private fun loadConfiguredDomains() {
+        viewModelScope.launch {
+            runCatching { repository.configuredDomains() }
+                .onSuccess { domains ->
+                    if (domains.isNotEmpty()) {
+                        _state.update { it.copy(configuredDomains = domains) }
+                    }
+                }
+        }
     }
 
     fun selectViewMode(mode: AnalyticsViewMode) {
@@ -252,6 +281,7 @@ class AnalyticsViewModel(
             }
             val linkId = snapshot.link?.id
             val slugQuery = if (snapshot.isLinkDetail) null else snapshot.selectedSlugs.takeIf { it.isNotEmpty() }?.joinToString(",")
+            val domainQuery = if (snapshot.isLinkDetail) null else snapshot.selectedDomain
             val tz = ZoneId.systemDefault().id
 
             coroutineScope {
@@ -260,6 +290,7 @@ class AnalyticsViewModel(
                         val c = repository.statsCounters(
                             id = linkId,
                             slug = slugQuery,
+                            domain = domainQuery,
                             startAt = snapshot.startAt,
                             endAt = snapshot.endAt,
                         )
@@ -270,11 +301,11 @@ class AnalyticsViewModel(
                 }
 
                 val chartDeferred = async {
-                    loadChartSuspend(snapshot, linkId, slugQuery, tz)
+                    loadChartSuspend(snapshot, linkId, slugQuery, domainQuery, tz)
                 }
 
                 val metricsDeferred = activeDims.map { dim ->
-                    async { loadSingleMetricSuspend(dim, snapshot, linkId, slugQuery) }
+                    async { loadSingleMetricSuspend(dim, snapshot, linkId, slugQuery, domainQuery) }
                 }
 
                 countersDeferred.await()
@@ -292,7 +323,8 @@ class AnalyticsViewModel(
             _state.update { it.copy(loadingChart = true, chartError = null) }
             val linkId = snapshot.link?.id
             val slugQuery = if (snapshot.isLinkDetail) null else snapshot.selectedSlugs.takeIf { it.isNotEmpty() }?.joinToString(",")
-            loadChartSuspend(snapshot, linkId, slugQuery, ZoneId.systemDefault().id)
+            val domainQuery = if (snapshot.isLinkDetail) null else snapshot.selectedDomain
+            loadChartSuspend(snapshot, linkId, slugQuery, domainQuery, ZoneId.systemDefault().id)
         }
     }
 
@@ -300,6 +332,7 @@ class AnalyticsViewModel(
         snapshot: UiState,
         linkId: String?,
         slugQuery: String?,
+        domainQuery: String?,
         tz: String,
     ) {
         try {
@@ -310,6 +343,7 @@ class AnalyticsViewModel(
                     clientTimezone = tz,
                     id = linkId,
                     slug = slugQuery,
+                    domain = domainQuery,
                     startAt = snapshot.startAt,
                     endAt = snapshot.endAt,
                 )
@@ -319,6 +353,7 @@ class AnalyticsViewModel(
                     clientTimezone = tz,
                     id = linkId,
                     slug = slugQuery,
+                    domain = domainQuery,
                     startAt = snapshot.startAt,
                     endAt = snapshot.endAt,
                 )
@@ -341,7 +376,8 @@ class AnalyticsViewModel(
             }
             val linkId = snapshot.link?.id
             val slugQuery = if (snapshot.isLinkDetail) null else snapshot.selectedSlugs.takeIf { it.isNotEmpty() }?.joinToString(",")
-            loadSingleMetricSuspend(dimension, snapshot, linkId, slugQuery)
+            val domainQuery = if (snapshot.isLinkDetail) null else snapshot.selectedDomain
+            loadSingleMetricSuspend(dimension, snapshot, linkId, slugQuery, domainQuery)
         }
     }
 
@@ -350,6 +386,7 @@ class AnalyticsViewModel(
         snapshot: UiState,
         linkId: String?,
         slugQuery: String?,
+        domainQuery: String?,
     ) {
         try {
             val items = repository.statsMetrics(
@@ -357,6 +394,7 @@ class AnalyticsViewModel(
                 limit = 50,
                 id = linkId,
                 slug = slugQuery,
+                domain = domainQuery,
                 startAt = snapshot.startAt,
                 endAt = snapshot.endAt,
             )

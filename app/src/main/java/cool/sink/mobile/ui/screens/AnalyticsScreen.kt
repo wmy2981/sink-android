@@ -1,6 +1,7 @@
 package cool.sink.mobile.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,20 +12,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.QrCode2
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -60,7 +64,6 @@ import cool.sink.mobile.R
 import cool.sink.mobile.data.Link
 import cool.sink.mobile.data.SinkRepository
 import cool.sink.mobile.ui.asString
-import cool.sink.mobile.ui.buildShortUrl
 import cool.sink.mobile.ui.components.CountersRow
 import cool.sink.mobile.ui.components.DateRangeSelector
 import cool.sink.mobile.ui.components.EmptyState
@@ -70,7 +73,6 @@ import cool.sink.mobile.ui.components.QrCodeDialog
 import cool.sink.mobile.ui.components.SlugFilterRow
 import cool.sink.mobile.ui.components.TrendChartCard
 import cool.sink.mobile.ui.components.WeeklyHeatmapCard
-import cool.sink.mobile.ui.components.sinkTextFieldColors
 import cool.sink.mobile.ui.copyToClipboard
 import cool.sink.mobile.ui.rememberOpenUrl
 import cool.sink.mobile.ui.vm.AnalyticsViewModel
@@ -78,6 +80,7 @@ import cool.sink.mobile.ui.vm.AnalyticsViewMode
 import cool.sink.mobile.ui.vm.MetricDimension
 import cool.sink.mobile.ui.vm.MetricGroup
 import cool.sink.mobile.util.decodeUrlForDisplay
+import cool.sink.mobile.util.shortLinkUrl
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -181,7 +184,7 @@ fun AnalyticsScreen(
             ) {
                 state.link?.let { link ->
                     item(key = "link-header") {
-                        val shortUrl = buildShortUrl(state.baseUrl, link.slug)
+                        val shortUrl = shortLinkUrl(state.baseUrl, link.slug, link.domain)
                         LinkSummaryHeader(
                             link = link,
                             shortUrl = shortUrl,
@@ -207,6 +210,13 @@ fun AnalyticsScreen(
                                 selectedSlugs = state.selectedSlugs,
                                 onSlugsChange = viewModel::onSelectedSlugsChange,
                             )
+                            if (state.configuredDomains.isNotEmpty() || state.selectedDomain != null) {
+                                DomainFilterChip(
+                                    domains = state.configuredDomains,
+                                    selectedDomain = state.selectedDomain,
+                                    onSelect = viewModel::onSelectedDomainChange,
+                                )
+                            }
                         }
                         DateRangeSelector(
                             preset = state.preset,
@@ -317,7 +327,7 @@ private fun LinkSummaryHeader(
             modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LinkFavicon(url = link.url, size = 40.dp)
+            LinkFavicon(url = link.url, size = 40.dp, customFavicon = link.favicon)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
@@ -344,6 +354,54 @@ private fun LinkSummaryHeader(
             }
             IconButton(onClick = onOpen) {
                 Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = stringResource(R.string.action_open), modifier = Modifier.size(20.dp))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun DomainFilterChip(
+    domains: List<String>,
+    selectedDomain: String?,
+    onSelect: (String?) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val allLabel = stringResource(R.string.filter_all_domains)
+    val options = remember(domains, selectedDomain, allLabel) {
+        buildList<Pair<String?, String>> {
+            add(null to allLabel)
+            domains.forEach { domain -> add(domain to domain) }
+            selectedDomain?.let { current ->
+                if (domains.none { it.equals(current, ignoreCase = true) }) {
+                    add(current to current)
+                }
+            }
+        }
+    }
+    Box {
+        FilterChip(
+            selected = selectedDomain != null,
+            onClick = { expanded = true },
+            label = { Text(selectedDomain ?: stringResource(R.string.filter_domain)) },
+            leadingIcon = { Icon(Icons.Rounded.Language, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            trailingIcon = { Icon(Icons.Rounded.ArrowDropDown, contentDescription = null) },
+        )
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            options.forEach { (value, label) ->
+                DropdownMenuItem(
+                    text = { Text(label) },
+                    onClick = {
+                        expanded = false
+                        onSelect(value)
+                    },
+                    leadingIcon = {
+                        if (value == selectedDomain) {
+                            Icon(Icons.Rounded.Check, contentDescription = null)
+                        } else {
+                            Spacer(Modifier.width(24.dp))
+                        }
+                    },
+                )
             }
         }
     }
