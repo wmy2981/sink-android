@@ -4,6 +4,10 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings as AndroidSettings
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -57,6 +61,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -90,6 +95,7 @@ import cool.sink.mobile.ui.components.ConfirmDialog
 import cool.sink.mobile.ui.components.SinkLogo
 import cool.sink.mobile.ui.layout.CenteredScrollableColumn
 import cool.sink.mobile.ui.layout.LocalAppWidthClass
+import cool.sink.mobile.ui.rememberAppHaptics
 import cool.sink.mobile.ui.rememberOpenUrl
 import cool.sink.mobile.ui.theme.ThemePalette
 import cool.sink.mobile.ui.vm.SettingsViewModel
@@ -108,6 +114,7 @@ fun SettingsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     val openUrl = rememberOpenUrl()
+    val haptics = rememberAppHaptics()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
     val widthClass = LocalAppWidthClass.current
     var showDisconnectDialog by remember { mutableStateOf(false) }
@@ -132,7 +139,7 @@ fun SettingsScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.settings_title)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = { haptics.tap(); onBack() }) {
                         Icon(
                             Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = stringResource(R.string.action_back),
@@ -199,7 +206,7 @@ fun SettingsScreen(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
-                            onClick = viewModel::verify,
+                            onClick = { haptics.confirm(); viewModel.verify() },
                             enabled = !verifying,
                             modifier = Modifier.weight(1f),
                         ) {
@@ -210,7 +217,7 @@ fun SettingsScreen(
                             }
                         }
                         TextButton(
-                            onClick = { showDisconnectDialog = true },
+                            onClick = { haptics.reject(); showDisconnectDialog = true },
                             modifier = Modifier.weight(1f),
                         ) {
                             Text(stringResource(R.string.action_disconnect), color = MaterialTheme.colorScheme.error)
@@ -229,7 +236,7 @@ fun SettingsScreen(
                     ThemeMode.entries.forEachIndexed { index, mode ->
                         SegmentedButton(
                             selected = settings.themeMode == mode,
-                            onClick = { viewModel.setThemeMode(mode) },
+                            onClick = { if (settings.themeMode != mode) haptics.tick(); viewModel.setThemeMode(mode) },
                             shape = SegmentedButtonDefaults.itemShape(index = index, count = ThemeMode.entries.size),
                             label = {
                                 Text(
@@ -279,7 +286,7 @@ fun SettingsScreen(
                                 palette = palette,
                                 darkTheme = darkTheme,
                                 selected = selected,
-                                onClick = { viewModel.setThemePalette(palette) },
+                                onClick = { haptics.tick(); viewModel.setThemePalette(palette) },
                             )
                         }
                     }
@@ -313,7 +320,7 @@ fun SettingsScreen(
                         SUPPORTED_PAGE_SIZES.forEach { size ->
                             FilterChip(
                                 selected = settings.linksPageSize == size,
-                                onClick = { viewModel.setLinksPageSize(size) },
+                                onClick = { if (settings.linksPageSize != size) haptics.tick(); viewModel.setLinksPageSize(size) },
                                 label = { Text(stringResource(R.string.pref_page_size_item, size)) },
                             )
                         }
@@ -342,7 +349,7 @@ fun SettingsScreen(
                         SUPPORTED_REALTIME_INTERVALS.forEach { seconds ->
                             FilterChip(
                                 selected = settings.realtimeRefreshSeconds == seconds,
-                                onClick = { viewModel.setRealtimeRefreshSeconds(seconds) },
+                                onClick = { if (settings.realtimeRefreshSeconds != seconds) haptics.tick(); viewModel.setRealtimeRefreshSeconds(seconds) },
                                 label = { Text(stringResource(R.string.pref_seconds_value, seconds)) },
                             )
                         }
@@ -360,7 +367,7 @@ fun SettingsScreen(
                     icon = Icons.Rounded.CleaningServices,
                     label = stringResource(R.string.pref_clear_favicon_cache),
                     trailingIcon = null,
-                    onClick = viewModel::clearFavicons,
+                    onClick = { haptics.confirm(); viewModel.clearFavicons() },
                 )
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     LinkRow(
@@ -470,11 +477,16 @@ private fun SwitchRow(
     enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    val haptics = rememberAppHaptics()
+    val toggle: (Boolean) -> Unit = { next ->
+        haptics.toggle(next)
+        onCheckedChange(next)
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .clickable(enabled = enabled) { onCheckedChange(!checked) }
+            .clickable(enabled = enabled) { toggle(!checked) }
             .padding(horizontal = 6.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -494,7 +506,22 @@ private fun SwitchRow(
             )
         }
         Spacer(Modifier.width(8.dp))
-        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+        Switch(
+            checked = checked,
+            onCheckedChange = toggle,
+            enabled = enabled,
+            thumbContent = if (checked) {
+                {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = null,
+                        modifier = Modifier.size(SwitchDefaults.IconSize),
+                    )
+                }
+            } else {
+                null
+            },
+        )
     }
 }
 
@@ -506,6 +533,15 @@ private fun PaletteSwatch(
     onClick: () -> Unit,
 ) {
     val swatchColor = if (darkTheme) palette.seedDark else palette.seedLight
+    val borderWidth by animateDpAsState(
+        targetValue = if (selected) 3.dp else 1.dp,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "palette-border-width",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant,
+        label = "palette-border-color",
+    )
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -519,13 +555,7 @@ private fun PaletteSwatch(
                 .size(44.dp)
                 .clip(CircleShape)
                 .background(swatchColor)
-                .then(
-                    if (selected) {
-                        Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                    } else {
-                        Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                    },
-                ),
+                .border(borderWidth, borderColor, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             if (selected) {
@@ -561,11 +591,15 @@ private fun LinkRow(
     trailingIcon: ImageVector? = Icons.AutoMirrored.Rounded.OpenInNew,
     onClick: () -> Unit,
 ) {
+    val haptics = rememberAppHaptics()
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
+            .clickable {
+                haptics.tap()
+                onClick()
+            }
             .padding(horizontal = 8.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

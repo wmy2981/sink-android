@@ -50,6 +50,7 @@ import cool.sink.mobile.ui.asString
 import cool.sink.mobile.ui.components.SinkLogo
 import cool.sink.mobile.ui.components.sinkTextFieldColors
 import cool.sink.mobile.ui.layout.CenteredScrollableColumn
+import cool.sink.mobile.ui.rememberAppHaptics
 import cool.sink.mobile.ui.rememberOpenUrl
 import cool.sink.mobile.ui.vm.ConnectViewModel
 
@@ -62,6 +63,7 @@ fun ConnectScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     var tokenVisible by remember { mutableStateOf(false) }
     val openUrl = rememberOpenUrl()
+    val haptics = rememberAppHaptics()
 
     LaunchedEffect(state.connected) {
         if (state.connected) onConnected()
@@ -113,7 +115,7 @@ fun ConnectScreen(
                     placeholder = { Text("NUXT_SITE_TOKEN") },
                     leadingIcon = { Icon(Icons.Rounded.Key, contentDescription = null) },
                     trailingIcon = {
-                        IconButton(onClick = { tokenVisible = !tokenVisible }) {
+                        IconButton(onClick = { haptics.tap(); tokenVisible = !tokenVisible }) {
                             Icon(
                                 imageVector = if (tokenVisible) {
                                     Icons.Rounded.VisibilityOff
@@ -163,7 +165,7 @@ fun ConnectScreen(
 
                 Spacer(Modifier.height(28.dp))
                 Button(
-                    onClick = viewModel::connect,
+                    onClick = { haptics.confirm(); viewModel.connect() },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(54.dp),
@@ -185,7 +187,7 @@ fun ConnectScreen(
                     horizontalArrangement = Arrangement.Center,
                 ) {
                     TextButton(
-                        onClick = { openUrl("https://sink.cool") },
+                        onClick = { haptics.tap(); openUrl("https://sink.cool") },
                     ) {
                         Text(stringResource(R.string.connect_learn_more))
                     }
