@@ -29,9 +29,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Label
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Analytics
 import androidx.compose.material.icons.rounded.ArrowDropDown
@@ -42,20 +39,23 @@ import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.automirrored.rounded.Label
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.HourglassEmpty
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LinkOff
-import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.ManageAccounts
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.People
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -72,6 +72,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
+import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -87,8 +88,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTopAppBarState
@@ -122,6 +123,8 @@ import cool.sink.mobile.data.TagCount
 import cool.sink.mobile.data.TagMatchMode
 import cool.sink.mobile.data.UNASSIGNED_OWNER
 import cool.sink.mobile.ui.asString
+import cool.sink.mobile.ui.buildShortUrl
+import cool.sink.mobile.ui.components.ConfirmDialog
 import cool.sink.mobile.ui.components.EmptyState
 import cool.sink.mobile.ui.components.InfoRow
 import cool.sink.mobile.ui.components.LinkFavicon
@@ -130,6 +133,7 @@ import cool.sink.mobile.ui.components.TagPill
 import cool.sink.mobile.ui.components.sinkTextFieldColors
 import cool.sink.mobile.ui.copyToClipboard
 import cool.sink.mobile.ui.layout.LocalAppWidthClass
+import cool.sink.mobile.ui.rememberAppHaptics
 import cool.sink.mobile.ui.rememberOpenUrl
 import cool.sink.mobile.ui.shareText
 import cool.sink.mobile.ui.vm.LinksViewModel
@@ -160,6 +164,7 @@ fun LinksScreen(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val openUrl = rememberOpenUrl()
+    val haptics = rememberAppHaptics()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
     val widthClass = LocalAppWidthClass.current
     val horizontalPadding = widthClass.horizontalPadding
@@ -181,6 +186,7 @@ fun LinksScreen(
     }
 
     fun copyLink(link: Link) {
+        haptics.confirm()
         copyToClipboard(context, context.getString(R.string.clip_label_short_link), shortLinkUrl(state.baseUrl, link.slug, link.domain))
         scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.snackbar_copied)) }
     }
@@ -203,7 +209,7 @@ fun LinksScreen(
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = onCreate,
+                onClick = { haptics.tap(); onCreate() },
                 icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
                 text = { Text(stringResource(R.string.action_new)) },
             )
@@ -413,6 +419,7 @@ fun LinksScreen(
                                         host = state.host,
                                         onClick = { onEdit(item.slug) },
                                         onCopy = {
+                                            haptics.confirm()
                                             copyToClipboard(
                                                 context,
                                                 context.getString(R.string.clip_label_short_link),
@@ -443,6 +450,7 @@ fun LinksScreen(
                                         host = state.host,
                                         onClick = { onEdit(item.slug) },
                                         onCopy = {
+                                            haptics.confirm()
                                             copyToClipboard(
                                                 context,
                                                 context.getString(R.string.clip_label_short_link),
@@ -745,10 +753,14 @@ private fun ChipDropdown(
     highlighted: Boolean = true,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val haptics = rememberAppHaptics()
     Box {
         FilterChip(
             selected = highlighted,
-            onClick = { expanded = true },
+            onClick = {
+                haptics.tap()
+                expanded = true
+            },
             label = { Text(label) },
             leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
             trailingIcon = { Icon(Icons.Rounded.ArrowDropDown, contentDescription = null) },
@@ -758,6 +770,7 @@ private fun ChipDropdown(
                 DropdownMenuItem(
                     text = { Text(text) },
                     onClick = {
+                        haptics.tick()
                         expanded = false
                         onSelect(value)
                     },
@@ -1171,6 +1184,7 @@ private fun TagPickerSheet(
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val haptics = rememberAppHaptics()
     var selected by remember(initialSelected) { mutableStateOf(initialSelected) }
     var matchMode by remember(initialMatchMode) { mutableStateOf(initialMatchMode) }
     var search by remember { mutableStateOf("") }
@@ -1232,14 +1246,20 @@ private fun TagPickerSheet(
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                     SegmentedButton(
                         selected = matchMode == TagMatchMode.ALL,
-                        onClick = { matchMode = TagMatchMode.ALL },
+                        onClick = {
+                            haptics.tick()
+                            matchMode = TagMatchMode.ALL
+                        },
                         shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
                     ) {
                         Text(stringResource(R.string.filter_tag_match_all))
                     }
                     SegmentedButton(
                         selected = matchMode == TagMatchMode.ANY,
-                        onClick = { matchMode = TagMatchMode.ANY },
+                        onClick = {
+                            haptics.tick()
+                            matchMode = TagMatchMode.ANY
+                        },
                         shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
                     ) {
                         Text(stringResource(R.string.filter_tag_match_any))
@@ -1299,7 +1319,10 @@ private fun TagPickerSheet(
             }
 
             Button(
-                onClick = { onApply(selected, matchMode) },
+                onClick = {
+                    haptics.confirm()
+                    onApply(selected, matchMode)
+                },
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
@@ -1521,6 +1544,7 @@ private fun DeleteLinkDialog(
     onDismiss: () -> Unit,
 ) {
     var deleteAssets by remember { mutableStateOf(false) }
+    val haptics = rememberAppHaptics()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.dialog_delete_title)) },
@@ -1531,13 +1555,19 @@ private fun DeleteLinkDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(10.dp))
-                        .clickable { deleteAssets = !deleteAssets }
+                        .clickable {
+                            deleteAssets = !deleteAssets
+                            haptics.toggle(deleteAssets)
+                        }
                         .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Checkbox(
                         checked = deleteAssets,
-                        onCheckedChange = { deleteAssets = it },
+                        onCheckedChange = {
+                            deleteAssets = it
+                            haptics.toggle(it)
+                        },
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
@@ -1548,7 +1578,10 @@ private fun DeleteLinkDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(deleteAssets) }) {
+            TextButton(onClick = {
+                haptics.reject()
+                onConfirm(deleteAssets)
+            }) {
                 Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
             }
         },
