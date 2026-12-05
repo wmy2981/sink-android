@@ -18,8 +18,8 @@ import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -174,8 +174,8 @@ fun ConnectScreen(
                     enabled = !state.loading,
                 ) {
                     if (state.loading) {
-                        LoadingIndicator(
-                            modifier = Modifier.size(26.dp),
+                        CircularWavyProgressIndicator(
+                            modifier = Modifier.size(24.dp),
                             color = MaterialTheme.colorScheme.onPrimary,
                         )
                     } else {
