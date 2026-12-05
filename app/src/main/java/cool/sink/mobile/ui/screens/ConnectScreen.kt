@@ -1,7 +1,7 @@
 package cool.sink.mobile.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -11,9 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Link
@@ -51,7 +49,7 @@ import cool.sink.mobile.data.SinkRepository
 import cool.sink.mobile.ui.asString
 import cool.sink.mobile.ui.components.SinkLogo
 import cool.sink.mobile.ui.components.sinkTextFieldColors
-import cool.sink.mobile.ui.layout.CenteredContentBox
+import cool.sink.mobile.ui.layout.CenteredScrollableColumn
 import cool.sink.mobile.ui.rememberOpenUrl
 import cool.sink.mobile.ui.vm.ConnectViewModel
 
@@ -70,20 +68,15 @@ fun ConnectScreen(
     }
 
     Scaffold { innerPadding ->
-        CenteredContentBox(
+        CenteredScrollableColumn(
             maxWidth = 520.dp,
             modifier = Modifier
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding)
                 .imePadding(),
+            contentPadding = PaddingValues(horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
                 Spacer(Modifier.height(56.dp))
                 SinkLogo(size = 76.dp)
                 Spacer(Modifier.height(20.dp))
@@ -204,7 +197,6 @@ fun ConnectScreen(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(bottom = 32.dp),
                 )
-            }
         }
     }
 }
