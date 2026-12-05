@@ -376,4 +376,37 @@
     <string name="migrate_d1_force_message">将重新扫描 KV 中的旧数据，但不会覆盖 D1 中已有的短链。</string>
     <string name="migrate_d1_completed">迁移完成</string>
     <string name="migrate_d1_failed_items">有 %1$d 条迁移失败</string>
+
+    <!-- Sink 0.3.4 编辑器新增 -->
+    <string name="field_domain">域名</string>
+    <string name="field_domain_placeholder">所有域名</string>
+    <string name="field_domain_hint">可选，将此短链限定到特定域名（主机名）。</string>
+    <string name="domain_all">全部域名</string>
+    <string name="error_domain_invalid">请输入有效域名，例如 go.example.com</string>
+    <string name="field_disable_og">禁用 OpenGraph 预览</string>
+    <string name="field_disable_og_hint">向社交预览爬虫返回精简 noindex 页面，浏览器仍正常跳转。</string>
+    <string name="field_favicon">自定义网站图标</string>
+    <string name="field_favicon_placeholder">https://… 或 /_assets/…</string>
+    <string name="field_favicon_hint">显示在伪装、密码保护与风险警告页（PNG、JPEG、WebP 或 ICO，最大 1 MB）。</string>
+    <string name="favicon_upload">上传图标</string>
+    <string name="favicon_uploading">正在上传图标…</string>
+    <string name="error_favicon_invalid">请输入 http(s) 链接或不超过 128 字符的相对路径</string>
+    <string name="error_favicon_type">不支持的图标格式（仅支持 PNG、JPEG、WebP 或 ICO）</string>
+    <string name="error_favicon_size">图标大小不能超过 1 MB</string>
+    <string name="action_clear_password">清除密码</string>
+    <string name="action_keep_password">保留</string>
+    <string name="error_password_masked">请输入新密码或点击清除已有密码</string>
+    <string name="filter_domain">域名</string>
+    <string name="filter_all_domains">全部域名</string>
+    <string name="filter_owner">归属人</string>
+    <string name="filter_all_owners">全部归属人</string>
+    <string name="owner_unassigned">未分配</string>
+    <string name="menu_reassign_owner">重新分配归属人</string>
+    <string name="dialog_owner_title">重新分配归属人</string>
+    <string name="field_owner_email">归属人邮箱</string>
+    <string name="field_owner_email_hint">留空将取消分配此短链。</string>
+    <string name="action_unassign">取消分配</string>
+    <string name="snackbar_owner_updated">归属人已更新</string>
+    <string name="dialog_delete_assets_label">同时删除已上传的 R2 图片</string>
+    <string name="metric_domain">域名</string>
 </resources>
