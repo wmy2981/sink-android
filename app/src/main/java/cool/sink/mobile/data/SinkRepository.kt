@@ -2,6 +2,7 @@ package cool.sink.mobile.data
 
 import cool.sink.mobile.R
 import cool.sink.mobile.util.UiText
+import cool.sink.mobile.util.parseConfiguredDomains
 import cool.sink.mobile.util.parseSlugDefaultLength
 import java.io.IOException
 import java.util.Locale
@@ -467,6 +468,11 @@ class SinkRepository(
     /** The instance's configured random-slug length, or null when it can't be read. */
     suspend fun slugDefaultLength(): Int? = wrap {
         api().dashboardHtml().use { body -> parseSlugDefaultLength(body.string()) }
+    }
+
+    /** The instance's configured `NUXT_PUBLIC_DOMAINS`, or empty when none are configured. */
+    suspend fun configuredDomains(): List<String> = wrap {
+        api().dashboardHtml().use { body -> parseConfiguredDomains(body.string()) }
     }
 
     suspend fun generateOg(url: String, locale: String?): AiOgResponse = wrap { api().generateOg(url, locale) }

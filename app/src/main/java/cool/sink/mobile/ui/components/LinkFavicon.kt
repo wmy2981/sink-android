@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import cool.sink.mobile.ui.LocalSettings
 import cool.sink.mobile.util.faviconUrlForHost
 import cool.sink.mobile.util.hostOfLink
+import cool.sink.mobile.util.resolveAssetUrl
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
@@ -153,7 +154,8 @@ fun clearFaviconCache() {
 }
 
 /**
- * Circular site icon for a link, matching the web dashboard's unavatar fallback chain.
+ * Circular site icon for a link, preferring any per-link custom favicon and falling back
+ * to `favicon.domain.pizza` (matching the upstream Sink v0.3.2+ web dashboard).
  * The local bolt is shown while loading and when the icon cannot be fetched.
  */
 @Composable
@@ -161,10 +163,23 @@ fun LinkFavicon(
     url: String,
     modifier: Modifier = Modifier,
     size: Dp = 36.dp,
+    customFavicon: String? = null,
 ) {
-    val showFavicons = LocalSettings.current.showFavicons
-    val host = remember(url, showFavicons) { if (showFavicons) hostOfLink(url) else null }
-    val faviconUrl = remember(host) { host?.let(::faviconUrlForHost) }
+    val settings = LocalSettings.current
+    val showFavicons = settings.showFavicons
+    val baseUrl = settings.baseUrl
+    val faviconUrl = remember(url, customFavicon, showFavicons, baseUrl) {
+        if (!showFavicons) {
+            null
+        } else {
+            val custom = customFavicon?.trim()?.takeIf { it.isNotEmpty() }
+            if (custom != null) {
+                resolveAssetUrl(baseUrl, custom)
+            } else {
+                hostOfLink(url)?.let(::faviconUrlForHost)
+            }
+        }
+    }
     val bitmap by produceState<ImageBitmap?>(
         initialValue = faviconUrl?.let { FaviconLoader.cached(it) },
         key1 = faviconUrl,
