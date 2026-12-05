@@ -172,8 +172,9 @@ class FormatsTest {
 
     @Test
     fun `domains are normalized and short links respect custom domains`() {
-        assertEquals("s.example.com", normalizeDomain(" https://S.Example.COM/path "))
+        assertEquals("s.example.com", normalizeDomain(" https://S.Example.COM/ "))
         assertEquals("short.io", normalizeDomain("short.io"))
+        assertNull(normalizeDomain("https://s.example.com/path"))
         assertNull(normalizeDomain(""))
         assertNull(normalizeDomain("not a domain!"))
 
@@ -208,6 +209,7 @@ class FormatsTest {
     fun `masked password placeholder strips prefix and falls back`() {
         assertEquals("•••abc", formatMaskedLinkPasswordPlaceholder("__SINK_MASKED__•••abc"))
         assertEquals("••••••••", formatMaskedLinkPasswordPlaceholder("__SINK_MASKED__"))
-        assertEquals("••••••••", formatMaskedLinkPasswordPlaceholder(null))
+        assertEquals("••••••••", formatMaskedLinkPasswordPlaceholder("plain"))
+        assertEquals("", formatMaskedLinkPasswordPlaceholder(null))
     }
 }
