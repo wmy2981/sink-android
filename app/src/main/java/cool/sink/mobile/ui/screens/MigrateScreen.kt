@@ -76,6 +76,8 @@ import cool.sink.mobile.ui.components.DateRangeSelector
 import cool.sink.mobile.ui.components.ErrorBannerCard
 import cool.sink.mobile.ui.components.InfoRow
 import cool.sink.mobile.ui.components.SlugFilterRow
+import cool.sink.mobile.ui.layout.CenteredContentBox
+import cool.sink.mobile.ui.layout.LocalAppWidthClass
 import cool.sink.mobile.ui.vm.ExportStatus
 import cool.sink.mobile.ui.vm.MigrateViewModel
 import cool.sink.mobile.ui.vm.PendingSaveFile
@@ -96,6 +98,7 @@ fun MigrateScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
+    val widthClass = LocalAppWidthClass.current
 
     var pendingSaveFile by remember { mutableStateOf<PendingSaveFile?>(null) }
     var showForceMigrationDialog by remember { mutableStateOf(false) }
@@ -187,14 +190,22 @@ fun MigrateScreen(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .nestedScroll(scrollBehavior.nestedScrollConnection),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+        CenteredContentBox(
+            maxWidth = 840.dp,
+            modifier = Modifier.padding(innerPadding),
         ) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .nestedScroll(scrollBehavior.nestedScrollConnection),
+                contentPadding = PaddingValues(
+                    start = widthClass.horizontalPadding,
+                    end = widthClass.horizontalPadding,
+                    top = 6.dp,
+                    bottom = 24.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
             item(key = "export-links") {
                 MigrateSectionCard(
                     icon = Icons.Rounded.Download,
@@ -546,6 +557,7 @@ fun MigrateScreen(
                         }
                     }
                 }
+            }
             }
         }
     }
