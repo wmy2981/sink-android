@@ -34,13 +34,10 @@ import androidx.compose.material.icons.rounded.BrokenImage
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -161,21 +158,10 @@ fun SwitchRow(
             )
         }
         Spacer(Modifier.width(12.dp))
-        Switch(
+        SinkSwitch(
             checked = checked,
             onCheckedChange = toggle,
             enabled = enabled,
-            thumbContent = if (checked) {
-                {
-                    Icon(
-                        imageVector = Icons.Rounded.Check,
-                        contentDescription = null,
-                        modifier = Modifier.size(SwitchDefaults.IconSize),
-                    )
-                }
-            } else {
-                null
-            },
         )
     }
 }
@@ -237,9 +223,8 @@ fun RemoteImage(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
 
-                    ImageLoad.Loading -> CircularProgressIndicator(
-                        modifier = Modifier.size(22.dp),
-                        strokeWidth = 2.dp,
+                    ImageLoad.Loading -> SinkLoadingIndicator(
+                        modifier = Modifier.size(32.dp),
                     )
                 }
             }
