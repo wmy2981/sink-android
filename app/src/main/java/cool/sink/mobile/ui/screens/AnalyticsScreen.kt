@@ -49,7 +49,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -79,7 +78,9 @@ import cool.sink.mobile.ui.components.EmptyState
 import cool.sink.mobile.ui.components.LinkFavicon
 import cool.sink.mobile.ui.components.MetricGroupCard
 import cool.sink.mobile.ui.components.QrCodeDialog
+import cool.sink.mobile.ui.components.SinkPullToRefreshBox
 import cool.sink.mobile.ui.components.SlugFilterRow
+import cool.sink.mobile.ui.components.sinkTopAppBarColors
 import cool.sink.mobile.ui.components.TrendChartCard
 import cool.sink.mobile.ui.components.WeeklyHeatmapCard
 import cool.sink.mobile.ui.components.sinkTextFieldColors
@@ -155,6 +156,7 @@ fun AnalyticsScreen(
                             }
                         }
                     },
+                    colors = sinkTopAppBarColors(),
                 )
             } else {
                 TopAppBar(
@@ -166,6 +168,7 @@ fun AnalyticsScreen(
                             }
                         }
                     },
+                    colors = sinkTopAppBarColors(),
                     scrollBehavior = scrollBehavior,
                 )
             }
@@ -184,7 +187,7 @@ fun AnalyticsScreen(
             return@Scaffold
         }
 
-        PullToRefreshBox(
+        SinkPullToRefreshBox(
             isRefreshing = state.refreshing,
             onRefresh = { viewModel.refresh(fromPull = true) },
             modifier = Modifier

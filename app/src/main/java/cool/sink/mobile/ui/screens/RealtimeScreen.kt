@@ -36,7 +36,6 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -50,7 +49,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -83,6 +81,9 @@ import cool.sink.mobile.ui.layout.CenteredContentBox
 import cool.sink.mobile.ui.layout.LocalAppWidthClass
 import cool.sink.mobile.ui.components.CountersRow
 import cool.sink.mobile.ui.components.ErrorBannerCard
+import cool.sink.mobile.ui.components.SinkLoadingIndicator
+import cool.sink.mobile.ui.components.SinkPullToRefreshBox
+import cool.sink.mobile.ui.components.sinkTopAppBarColors
 import cool.sink.mobile.ui.components.SlugFilterRow
 import cool.sink.mobile.ui.components.TrendChartCard
 import cool.sink.mobile.ui.components.countryFlag
@@ -141,11 +142,12 @@ fun RealtimeScreen(
                         Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.cd_settings))
                     }
                 },
+                colors = sinkTopAppBarColors(),
                 scrollBehavior = scrollBehavior,
             )
         },
     ) { innerPadding ->
-        PullToRefreshBox(
+        SinkPullToRefreshBox(
             isRefreshing = state.refreshing,
             onRefresh = { viewModel.refresh(fromPull = true) },
             modifier = Modifier
@@ -268,7 +270,7 @@ fun RealtimeScreen(
                                     .padding(vertical = 32.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                                SinkLoadingIndicator(modifier = Modifier.size(36.dp))
                             }
                         }
                     }
