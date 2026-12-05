@@ -4,6 +4,10 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings as AndroidSettings
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,6 +17,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,7 +28,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
@@ -43,7 +47,7 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -56,7 +60,6 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -87,11 +90,18 @@ import cool.sink.mobile.data.SettingsStore
 import cool.sink.mobile.data.SinkRepository
 import cool.sink.mobile.data.ThemeMode
 import cool.sink.mobile.ui.components.ConfirmDialog
+import cool.sink.mobile.ui.components.SinkLoadingIndicator
+import cool.sink.mobile.ui.components.SinkSwitch
+import cool.sink.mobile.ui.components.sinkTopAppBarColors
 import cool.sink.mobile.ui.components.SinkLogo
+import cool.sink.mobile.ui.layout.CenteredScrollableColumn
+import cool.sink.mobile.ui.layout.LocalAppWidthClass
+import cool.sink.mobile.ui.rememberAppHaptics
 import cool.sink.mobile.ui.rememberOpenUrl
 import cool.sink.mobile.ui.theme.ThemePalette
 import cool.sink.mobile.ui.vm.SettingsViewModel
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     repository: SinkRepository,
@@ -106,7 +116,9 @@ fun SettingsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     val openUrl = rememberOpenUrl()
+    val haptics = rememberAppHaptics()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
+    val widthClass = LocalAppWidthClass.current
     var showDisconnectDialog by remember { mutableStateOf(false) }
     val notConnected = stringResource(R.string.settings_not_connected)
     val notVerified = stringResource(R.string.settings_not_verified)
@@ -129,25 +141,25 @@ fun SettingsScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.settings_title)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = { haptics.tap(); onBack() }) {
                         Icon(
                             Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = stringResource(R.string.action_back),
                         )
                     }
                 },
+                colors = sinkTopAppBarColors(),
                 scrollBehavior = scrollBehavior,
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
-        Column(
+        CenteredScrollableColumn(
+            maxWidth = 720.dp,
             modifier = Modifier
-                .fillMaxSize()
                 .padding(innerPadding)
-                .nestedScroll(scrollBehavior.nestedScrollConnection)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .nestedScroll(scrollBehavior.nestedScrollConnection),
+            contentPadding = PaddingValues(horizontal = widthClass.horizontalPadding, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Card(
@@ -197,18 +209,18 @@ fun SettingsScreen(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
-                            onClick = viewModel::verify,
+                            onClick = { haptics.confirm(); viewModel.verify() },
                             enabled = !verifying,
                             modifier = Modifier.weight(1f),
                         ) {
                             if (verifying) {
-                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                SinkLoadingIndicator(modifier = Modifier.size(24.dp))
                             } else {
                                 Text(stringResource(R.string.action_reverify))
                             }
                         }
                         TextButton(
-                            onClick = { showDisconnectDialog = true },
+                            onClick = { haptics.reject(); showDisconnectDialog = true },
                             modifier = Modifier.weight(1f),
                         ) {
                             Text(stringResource(R.string.action_disconnect), color = MaterialTheme.colorScheme.error)
@@ -227,7 +239,7 @@ fun SettingsScreen(
                     ThemeMode.entries.forEachIndexed { index, mode ->
                         SegmentedButton(
                             selected = settings.themeMode == mode,
-                            onClick = { viewModel.setThemeMode(mode) },
+                            onClick = { if (settings.themeMode != mode) haptics.tick(); viewModel.setThemeMode(mode) },
                             shape = SegmentedButtonDefaults.itemShape(index = index, count = ThemeMode.entries.size),
                             label = {
                                 Text(
@@ -277,7 +289,7 @@ fun SettingsScreen(
                                 palette = palette,
                                 darkTheme = darkTheme,
                                 selected = selected,
-                                onClick = { viewModel.setThemePalette(palette) },
+                                onClick = { haptics.tick(); viewModel.setThemePalette(palette) },
                             )
                         }
                     }
@@ -311,7 +323,7 @@ fun SettingsScreen(
                         SUPPORTED_PAGE_SIZES.forEach { size ->
                             FilterChip(
                                 selected = settings.linksPageSize == size,
-                                onClick = { viewModel.setLinksPageSize(size) },
+                                onClick = { if (settings.linksPageSize != size) haptics.tick(); viewModel.setLinksPageSize(size) },
                                 label = { Text(stringResource(R.string.pref_page_size_item, size)) },
                             )
                         }
@@ -340,7 +352,7 @@ fun SettingsScreen(
                         SUPPORTED_REALTIME_INTERVALS.forEach { seconds ->
                             FilterChip(
                                 selected = settings.realtimeRefreshSeconds == seconds,
-                                onClick = { viewModel.setRealtimeRefreshSeconds(seconds) },
+                                onClick = { if (settings.realtimeRefreshSeconds != seconds) haptics.tick(); viewModel.setRealtimeRefreshSeconds(seconds) },
                                 label = { Text(stringResource(R.string.pref_seconds_value, seconds)) },
                             )
                         }
@@ -358,7 +370,7 @@ fun SettingsScreen(
                     icon = Icons.Rounded.CleaningServices,
                     label = stringResource(R.string.pref_clear_favicon_cache),
                     trailingIcon = null,
-                    onClick = viewModel::clearFavicons,
+                    onClick = { haptics.confirm(); viewModel.clearFavicons() },
                 )
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     LinkRow(
@@ -385,7 +397,7 @@ fun SettingsScreen(
                 )
                 InfoLine(
                     stringResource(R.string.label_tech_stack),
-                    "Jetpack Compose · Material 3",
+                    "Jetpack Compose · Material 3 Expressive",
                 )
                 HorizontalDivider()
                 LinkRow(
@@ -468,11 +480,16 @@ private fun SwitchRow(
     enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    val haptics = rememberAppHaptics()
+    val toggle: (Boolean) -> Unit = { next ->
+        haptics.toggle(next)
+        onCheckedChange(next)
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .clickable(enabled = enabled) { onCheckedChange(!checked) }
+            .clickable(enabled = enabled) { toggle(!checked) }
             .padding(horizontal = 6.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -492,9 +509,9 @@ private fun SwitchRow(
             )
         }
         Spacer(Modifier.width(8.dp))
-        Switch(
+        SinkSwitch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = toggle,
             enabled = enabled,
         )
     }
@@ -508,6 +525,15 @@ private fun PaletteSwatch(
     onClick: () -> Unit,
 ) {
     val swatchColor = if (darkTheme) palette.seedDark else palette.seedLight
+    val borderWidth by animateDpAsState(
+        targetValue = if (selected) 3.dp else 1.dp,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "palette-border-width",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant,
+        label = "palette-border-color",
+    )
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -521,13 +547,7 @@ private fun PaletteSwatch(
                 .size(44.dp)
                 .clip(CircleShape)
                 .background(swatchColor)
-                .then(
-                    if (selected) {
-                        Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                    } else {
-                        Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                    },
-                ),
+                .border(borderWidth, borderColor, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             if (selected) {
@@ -563,11 +583,15 @@ private fun LinkRow(
     trailingIcon: ImageVector? = Icons.AutoMirrored.Rounded.OpenInNew,
     onClick: () -> Unit,
 ) {
+    val haptics = rememberAppHaptics()
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
+            .clickable {
+                haptics.tap()
+                onClick()
+            }
             .padding(horizontal = 8.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

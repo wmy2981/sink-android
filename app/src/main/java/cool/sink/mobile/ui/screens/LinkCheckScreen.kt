@@ -38,7 +38,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -75,7 +76,11 @@ import cool.sink.mobile.data.SinkRepository
 import cool.sink.mobile.ui.asString
 import cool.sink.mobile.ui.components.ConfirmDialog
 import cool.sink.mobile.ui.components.EmptyState
+import cool.sink.mobile.ui.components.sinkTopAppBarColors
 import cool.sink.mobile.ui.components.ErrorBannerCard
+import cool.sink.mobile.ui.layout.CenteredContentBox
+import cool.sink.mobile.ui.layout.LocalAppWidthClass
+import cool.sink.mobile.ui.rememberAppHaptics
 import cool.sink.mobile.ui.rememberOpenUrl
 import cool.sink.mobile.ui.vm.LinkCheckTab
 import cool.sink.mobile.ui.vm.LinkCheckViewModel
@@ -83,7 +88,7 @@ import cool.sink.mobile.util.decodeUrlForDisplay
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LinkCheckScreen(
     repository: SinkRepository,
@@ -95,9 +100,11 @@ fun LinkCheckScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val openUrl = rememberOpenUrl()
+    val haptics = rememberAppHaptics()
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
+    val widthClass = LocalAppWidthClass.current
 
     var showClearDialog by remember { mutableStateOf(false) }
     var pendingDeleteSlug by remember { mutableStateOf<String?>(null) }
@@ -120,19 +127,28 @@ fun LinkCheckScreen(
                         Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.cd_settings))
                     }
                 },
+                colors = sinkTopAppBarColors(),
                 scrollBehavior = scrollBehavior,
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .nestedScroll(scrollBehavior.nestedScrollConnection),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+        CenteredContentBox(
+            maxWidth = 960.dp,
+            modifier = Modifier.padding(innerPadding),
         ) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .nestedScroll(scrollBehavior.nestedScrollConnection),
+                contentPadding = PaddingValues(
+                    start = widthClass.horizontalPadding,
+                    end = widthClass.horizontalPadding,
+                    top = 6.dp,
+                    bottom = 24.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
             item(key = "config") {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
@@ -169,7 +185,7 @@ fun LinkCheckScreen(
                             }
                             Slider(
                                 value = state.batchSize.toFloat(),
-                                onValueChange = { viewModel.setBatchSize(it.roundToInt()) },
+                                onValueChange = { val next = it.roundToInt(); if (next != state.batchSize) { haptics.tick(); viewModel.setBatchSize(next) } },
                                 valueRange = 1f..10f,
                                 steps = 8,
                                 enabled = !state.checking,
@@ -185,7 +201,7 @@ fun LinkCheckScreen(
                             }
                             Slider(
                                 value = state.timeoutSeconds.toFloat(),
-                                onValueChange = { viewModel.setTimeoutSeconds(it.roundToInt()) },
+                                onValueChange = { val next = it.roundToInt(); if (next != state.timeoutSeconds) { haptics.tick(); viewModel.setTimeoutSeconds(next) } },
                                 valueRange = 1f..30f,
                                 enabled = !state.checking,
                             )
@@ -195,12 +211,9 @@ fun LinkCheckScreen(
                             val knownTotal = state.totalCount?.coerceAtLeast(state.results.size)
                             if (knownTotal != null && knownTotal > 0) {
                                 val progress = (state.results.size.toFloat() / knownTotal.toFloat()).coerceIn(0f, 1f)
-                                LinearProgressIndicator(
+                                LinearWavyProgressIndicator(
                                     progress = { progress },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(6.dp)
-                                        .clip(RoundedCornerShape(3.dp)),
+                                    modifier = Modifier.fillMaxWidth(),
                                 )
                                 Text(
                                     text = stringResource(
@@ -215,11 +228,8 @@ fun LinkCheckScreen(
                                 )
                             } else {
                                 if (state.checking) {
-                                    LinearProgressIndicator(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(6.dp)
-                                            .clip(RoundedCornerShape(3.dp)),
+                                    LinearWavyProgressIndicator(
+                                        modifier = Modifier.fillMaxWidth(),
                                     )
                                 }
                                 Text(
@@ -242,7 +252,7 @@ fun LinkCheckScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             if (state.checking) {
                                 OutlinedButton(
-                                    onClick = viewModel::stopCheck,
+                                    onClick = { haptics.reject(); viewModel.stopCheck() },
                                     enabled = !state.stopRequested,
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
@@ -256,7 +266,7 @@ fun LinkCheckScreen(
                                 }
                             } else {
                                 Button(
-                                    onClick = viewModel::startCheck,
+                                    onClick = { haptics.confirm(); viewModel.startCheck() },
                                     enabled = state.canStart,
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
@@ -280,20 +290,20 @@ fun LinkCheckScreen(
                     ) {
                         FilterChip(
                             selected = state.selectedTab == LinkCheckTab.Abnormal,
-                            onClick = { viewModel.selectTab(LinkCheckTab.Abnormal) },
+                            onClick = { haptics.tick(); viewModel.selectTab(LinkCheckTab.Abnormal) },
                             label = { Text(stringResource(R.string.check_tab_abnormal, state.abnormalCount)) },
                         )
                         state.statusGroups.forEach { group ->
                             val tab = LinkCheckTab.Status(group.code)
                             FilterChip(
                                 selected = state.selectedTab == tab,
-                                onClick = { viewModel.selectTab(tab) },
+                                onClick = { haptics.tick(); viewModel.selectTab(tab) },
                                 label = { Text("${group.code} (${group.count})") },
                             )
                         }
                         FilterChip(
                             selected = state.selectedTab == LinkCheckTab.All,
-                            onClick = { viewModel.selectTab(LinkCheckTab.All) },
+                            onClick = { haptics.tick(); viewModel.selectTab(LinkCheckTab.All) },
                             label = { Text(stringResource(R.string.check_tab_all, state.results.size)) },
                         )
                     }
@@ -307,6 +317,33 @@ fun LinkCheckScreen(
                             title = stringResource(R.string.check_no_abnormal),
                             subtitle = stringResource(R.string.check_no_abnormal_hint),
                         )
+                    }
+                } else if (widthClass.isWide) {
+                    val rows = filtered.chunked(2)
+                    items(rows, key = { row -> row.joinToString(",") { it.slug } }, contentType = { "check-result-row" }) { row ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            row.forEach { item ->
+                                Box(modifier = Modifier.weight(1f)) {
+                                    LinkCheckResultCard(
+                                        item = item,
+                                        onOpenUrl = {
+                                            if (!openUrl(item.url)) {
+                                                scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.snackbar_no_browser)) }
+                                            }
+                                        },
+                                        onEdit = { onEditLink(item.slug) },
+                                        onAnalytics = { onAnalyticsLink(item.slug) },
+                                        onDelete = { pendingDeleteSlug = item.slug },
+                                    )
+                                }
+                            }
+                            if (row.size == 1) {
+                                Spacer(Modifier.weight(1f))
+                            }
+                        }
                     }
                 } else {
                     items(filtered, key = { it.slug }, contentType = { "check-result" }) { item ->
@@ -331,6 +368,7 @@ fun LinkCheckScreen(
                         subtitle = stringResource(R.string.check_idle_hint),
                     )
                 }
+            }
             }
         }
     }

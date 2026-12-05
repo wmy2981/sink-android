@@ -25,13 +25,12 @@ import androidx.compose.material.icons.rounded.FilterAlt
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.InputChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -43,6 +42,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,9 +55,11 @@ import cool.sink.mobile.data.SearchItem
 import cool.sink.mobile.data.SinkException
 import cool.sink.mobile.data.SinkRepository
 import cool.sink.mobile.ui.asString
+import cool.sink.mobile.ui.rememberAppHaptics
 import cool.sink.mobile.util.UiText
 import cool.sink.mobile.util.decodeUrlForDisplay
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun SlugFilterRow(
@@ -66,6 +68,7 @@ fun SlugFilterRow(
     onSlugsChange: (List<String>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val haptics = rememberAppHaptics()
     var showSheet by remember { mutableStateOf(false) }
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -78,7 +81,10 @@ fun SlugFilterRow(
         ) {
             FilterChip(
                 selected = selectedSlugs.isNotEmpty(),
-                onClick = { showSheet = true },
+                onClick = {
+                    haptics.tap()
+                    showSheet = true
+                },
                 leadingIcon = {
                     Icon(Icons.Rounded.FilterAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                 },
@@ -95,7 +101,10 @@ fun SlugFilterRow(
             selectedSlugs.forEach { slug ->
                 InputChip(
                     selected = true,
-                    onClick = { onSlugsChange(selectedSlugs - slug) },
+                    onClick = {
+                        haptics.tick()
+                        onSlugsChange(selectedSlugs - slug)
+                    },
                     label = { Text(slug, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     trailingIcon = {
                         Icon(
@@ -107,7 +116,12 @@ fun SlugFilterRow(
                 )
             }
             if (selectedSlugs.size >= 2) {
-                TextButton(onClick = { onSlugsChange(emptyList()) }) {
+                TextButton(
+                    onClick = {
+                        haptics.tap()
+                        onSlugsChange(emptyList())
+                    },
+                ) {
                     Text(stringResource(R.string.action_clear))
                 }
             }
@@ -136,6 +150,8 @@ private fun SlugPickerSheet(
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    val haptics = rememberAppHaptics()
     var query by remember { mutableStateOf("") }
     var selected by remember(initialSelected) { mutableStateOf(initialSelected) }
     var results by remember { mutableStateOf<List<SearchItem>>(emptyList()) }
@@ -182,7 +198,12 @@ private fun SlugPickerSheet(
             ) {
                 Text(stringResource(R.string.slug_filter_sheet_title), style = MaterialTheme.typography.titleMedium)
                 if (selected.isNotEmpty()) {
-                    TextButton(onClick = { selected = emptyList() }) {
+                    TextButton(
+                        onClick = {
+                            haptics.tap()
+                            selected = emptyList()
+                        },
+                    ) {
                         Text(stringResource(R.string.action_clear))
                     }
                 }
@@ -209,7 +230,10 @@ private fun SlugPickerSheet(
             val trimmed = query.trim()
             if (trimmed.isNotEmpty() && trimmed !in selected && results.none { it.slug == trimmed }) {
                 TextButton(
-                    onClick = { selected = (selected + trimmed).distinct() },
+                    onClick = {
+                        haptics.tick()
+                        selected = (selected + trimmed).distinct()
+                    },
                     modifier = Modifier.align(Alignment.Start),
                 ) {
                     Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -228,7 +252,10 @@ private fun SlugPickerSheet(
                     selected.forEach { slug ->
                         InputChip(
                             selected = true,
-                            onClick = { selected = selected - slug },
+                            onClick = {
+                                haptics.tick()
+                                selected = selected - slug
+                            },
                             label = { Text(slug) },
                             trailingIcon = {
                                 Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -247,7 +274,7 @@ private fun SlugPickerSheet(
                         .padding(vertical = 28.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CircularProgressIndicator(modifier = Modifier.size(26.dp), strokeWidth = 2.5.dp)
+                    SinkLoadingIndicator(modifier = Modifier.size(36.dp))
                 }
 
                 error != null -> Text(
@@ -283,6 +310,8 @@ private fun SlugPickerSheet(
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
                                 .clickable {
+                                    val nextChecked = !checked
+                                    haptics.toggle(nextChecked)
                                     selected = if (checked) selected - item.slug else selected + item.slug
                                 }
                                 .padding(horizontal = 6.dp, vertical = 6.dp),
@@ -291,6 +320,7 @@ private fun SlugPickerSheet(
                             Checkbox(
                                 checked = checked,
                                 onCheckedChange = { isChecked ->
+                                    haptics.toggle(isChecked)
                                     selected = if (isChecked) selected + item.slug else selected - item.slug
                                 },
                             )
@@ -316,7 +346,17 @@ private fun SlugPickerSheet(
             }
 
             Button(
-                onClick = { onApply(selected) },
+                onClick = {
+                    haptics.confirm()
+                    val result = selected
+                    scope.launch {
+                        try {
+                            sheetState.hide()
+                        } finally {
+                            onApply(result)
+                        }
+                    }
+                },
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(stringResource(R.string.action_confirm))

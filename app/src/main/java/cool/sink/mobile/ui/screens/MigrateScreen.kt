@@ -32,13 +32,13 @@ import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -71,11 +71,16 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import cool.sink.mobile.R
 import cool.sink.mobile.data.SinkRepository
 import cool.sink.mobile.ui.asString
+import cool.sink.mobile.ui.rememberAppHaptics
 import cool.sink.mobile.ui.components.ConfirmDialog
+import cool.sink.mobile.ui.components.SinkLoadingIndicator
+import cool.sink.mobile.ui.components.sinkTopAppBarColors
 import cool.sink.mobile.ui.components.DateRangeSelector
 import cool.sink.mobile.ui.components.ErrorBannerCard
 import cool.sink.mobile.ui.components.InfoRow
 import cool.sink.mobile.ui.components.SlugFilterRow
+import cool.sink.mobile.ui.layout.CenteredContentBox
+import cool.sink.mobile.ui.layout.LocalAppWidthClass
 import cool.sink.mobile.ui.vm.ExportStatus
 import cool.sink.mobile.ui.vm.MigrateViewModel
 import cool.sink.mobile.ui.vm.PendingSaveFile
@@ -84,7 +89,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MigrateScreen(
     repository: SinkRepository,
@@ -96,6 +101,8 @@ fun MigrateScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
+    val widthClass = LocalAppWidthClass.current
+    val haptics = rememberAppHaptics()
 
     var pendingSaveFile by remember { mutableStateOf<PendingSaveFile?>(null) }
     var showForceMigrationDialog by remember { mutableStateOf(false) }
@@ -182,19 +189,28 @@ fun MigrateScreen(
                         Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.cd_settings))
                     }
                 },
+                colors = sinkTopAppBarColors(),
                 scrollBehavior = scrollBehavior,
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .nestedScroll(scrollBehavior.nestedScrollConnection),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+        CenteredContentBox(
+            maxWidth = 840.dp,
+            modifier = Modifier.padding(innerPadding),
         ) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .nestedScroll(scrollBehavior.nestedScrollConnection),
+                contentPadding = PaddingValues(
+                    start = widthClass.horizontalPadding,
+                    end = widthClass.horizontalPadding,
+                    top = 6.dp,
+                    bottom = 24.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
             item(key = "export-links") {
                 MigrateSectionCard(
                     icon = Icons.Rounded.Download,
@@ -209,7 +225,7 @@ fun MigrateScreen(
                             exportedCount = state.exportedCount,
                             enabled = !busy,
                             isPrimary = true,
-                            onClick = { viewModel.exportLinks(ExportStatus.ALL) },
+                            onClick = { haptics.confirm(); viewModel.exportLinks(ExportStatus.ALL) },
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ExportButton(
@@ -219,7 +235,7 @@ fun MigrateScreen(
                                 enabled = !busy,
                                 isPrimary = false,
                                 modifier = Modifier.weight(1f),
-                                onClick = { viewModel.exportLinks(ExportStatus.ACTIVE) },
+                                onClick = { haptics.tap(); viewModel.exportLinks(ExportStatus.ACTIVE) },
                             )
                             ExportButton(
                                 label = stringResource(R.string.migrate_export_expired),
@@ -228,7 +244,7 @@ fun MigrateScreen(
                                 enabled = !busy,
                                 isPrimary = false,
                                 modifier = Modifier.weight(1f),
-                                onClick = { viewModel.exportLinks(ExportStatus.EXPIRED) },
+                                onClick = { haptics.tap(); viewModel.exportLinks(ExportStatus.EXPIRED) },
                             )
                         }
                         state.pendingLinksJson?.let { file ->
@@ -295,21 +311,18 @@ fun MigrateScreen(
 
                     if (state.parsedImportLinks.isNotEmpty()) {
                         if (state.importing) {
-                            LinearProgressIndicator(
+                            LinearWavyProgressIndicator(
                                 progress = { state.importProgress },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(6.dp)
-                                    .clip(RoundedCornerShape(3.dp)),
+                                modifier = Modifier.fillMaxWidth(),
                             )
                         }
                         Button(
-                            onClick = viewModel::startImport,
+                            onClick = { haptics.confirm(); viewModel.startImport() },
                             enabled = !state.importing,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             if (state.importing) {
-                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                SinkLoadingIndicator(modifier = Modifier.size(22.dp))
                                 Spacer(Modifier.width(8.dp))
                             }
                             Text(
@@ -367,12 +380,12 @@ fun MigrateScreen(
                         onSlugsChange = viewModel::onAccessSlugsChange,
                     )
                     Button(
-                        onClick = viewModel::exportAccessLogs,
+                        onClick = { haptics.confirm(); viewModel.exportAccessLogs() },
                         enabled = !state.exportingAccess,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         if (state.exportingAccess) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            SinkLoadingIndicator(modifier = Modifier.size(22.dp))
                             Spacer(Modifier.width(8.dp))
                         } else {
                             Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -419,12 +432,12 @@ fun MigrateScreen(
                         }
                     }
                     Button(
-                        onClick = viewModel::runBackup,
+                        onClick = { haptics.confirm(); viewModel.runBackup() },
                         enabled = !state.backingUp,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         if (state.backingUp) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            SinkLoadingIndicator(modifier = Modifier.size(22.dp))
                             Spacer(Modifier.width(8.dp))
                         } else {
                             Icon(Icons.Rounded.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -527,7 +540,7 @@ fun MigrateScreen(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
-                            onClick = { viewModel.runMigration(force = false) },
+                            onClick = { haptics.confirm(); viewModel.runMigration(force = false) },
                             enabled = !state.migrationLoading && !state.migrationRunning && !state.migrationCompleted,
                             modifier = Modifier.weight(1f),
                         ) {
@@ -538,7 +551,7 @@ fun MigrateScreen(
                             )
                         }
                         OutlinedButton(
-                            onClick = { showForceMigrationDialog = true },
+                            onClick = { haptics.reject(); showForceMigrationDialog = true },
                             enabled = !state.migrationLoading && !state.migrationRunning,
                             modifier = Modifier.weight(1f),
                         ) {
@@ -546,6 +559,7 @@ fun MigrateScreen(
                         }
                     }
                 }
+            }
             }
         }
     }
@@ -604,7 +618,7 @@ private fun ExportButton(
 ) {
     val content: @Composable () -> Unit = {
         if (loading) {
-            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+            SinkLoadingIndicator(modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(8.dp))
             Text(if (exportedCount > 0) "$exportedCount…" else label)
         } else {

@@ -18,6 +18,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -39,7 +44,10 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.HourglassEmpty
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LinkOff
+import androidx.compose.material.icons.rounded.ManageAccounts
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.People
@@ -49,22 +57,22 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
-import androidx.compose.material3.LargeTopAppBar
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -81,7 +89,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
@@ -112,6 +119,7 @@ import cool.sink.mobile.data.SearchItem
 import cool.sink.mobile.data.SinkRepository
 import cool.sink.mobile.data.TagCount
 import cool.sink.mobile.data.TagMatchMode
+import cool.sink.mobile.data.UNASSIGNED_OWNER
 import cool.sink.mobile.ui.asString
 import cool.sink.mobile.ui.buildShortUrl
 import cool.sink.mobile.ui.components.ConfirmDialog
@@ -119,9 +127,14 @@ import cool.sink.mobile.ui.components.EmptyState
 import cool.sink.mobile.ui.components.InfoRow
 import cool.sink.mobile.ui.components.LinkFavicon
 import cool.sink.mobile.ui.components.QrCodeDialog
+import cool.sink.mobile.ui.components.SinkLoadingIndicator
+import cool.sink.mobile.ui.components.SinkPullToRefreshBox
 import cool.sink.mobile.ui.components.TagPill
 import cool.sink.mobile.ui.components.sinkTextFieldColors
+import cool.sink.mobile.ui.components.sinkTopAppBarColors
 import cool.sink.mobile.ui.copyToClipboard
+import cool.sink.mobile.ui.layout.LocalAppWidthClass
+import cool.sink.mobile.ui.rememberAppHaptics
 import cool.sink.mobile.ui.rememberOpenUrl
 import cool.sink.mobile.ui.shareText
 import cool.sink.mobile.ui.vm.LinksViewModel
@@ -130,10 +143,12 @@ import cool.sink.mobile.ui.vm.StatusFilter
 import cool.sink.mobile.util.decodeUrlForDisplay
 import cool.sink.mobile.util.formatDate
 import cool.sink.mobile.util.formatDateTime
+import cool.sink.mobile.util.shortLinkDisplay
+import cool.sink.mobile.util.shortLinkUrl
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LinksScreen(
     repository: SinkRepository,
@@ -150,10 +165,14 @@ fun LinksScreen(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val openUrl = rememberOpenUrl()
+    val haptics = rememberAppHaptics()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
+    val widthClass = LocalAppWidthClass.current
+    val horizontalPadding = widthClass.horizontalPadding
 
     var selectedLink by remember { mutableStateOf<Link?>(null) }
     var pendingDelete by remember { mutableStateOf<Link?>(null) }
+    var pendingReassignOwner by remember { mutableStateOf<Link?>(null) }
     var qrUrl by remember { mutableStateOf<String?>(null) }
     var showTagPicker by remember { mutableStateOf(false) }
 
@@ -168,7 +187,8 @@ fun LinksScreen(
     }
 
     fun copyLink(link: Link) {
-        copyToClipboard(context, context.getString(R.string.clip_label_short_link), buildShortUrl(state.baseUrl, link.slug))
+        haptics.confirm()
+        copyToClipboard(context, context.getString(R.string.clip_label_short_link), shortLinkUrl(state.baseUrl, link.slug, link.domain))
         scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.snackbar_copied)) }
     }
 
@@ -185,12 +205,13 @@ fun LinksScreen(
                         Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.cd_settings))
                     }
                 },
+                colors = sinkTopAppBarColors(),
                 scrollBehavior = scrollBehavior,
             )
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = onCreate,
+                onClick = { haptics.tap(); onCreate() },
                 icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
                 text = { Text(stringResource(R.string.action_new)) },
             )
@@ -207,7 +228,7 @@ fun LinksScreen(
                 onValueChange = viewModel::onQueryChange,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                    .padding(horizontal = horizontalPadding, vertical = 4.dp),
                 placeholder = { Text(stringResource(R.string.search_placeholder)) },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                 trailingIcon = {
@@ -233,7 +254,7 @@ fun LinksScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                        .padding(horizontal = horizontalPadding, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     ChipDropdown(
@@ -275,13 +296,58 @@ fun LinksScreen(
                             },
                         )
                     }
+                    if (state.configuredDomains.isNotEmpty() || state.selectedDomain != null) {
+                        val allDomainsLabel = stringResource(R.string.filter_all_domains)
+                        val domainOptions = buildList<Pair<String?, String>> {
+                            add(null to allDomainsLabel)
+                            state.configuredDomains.forEach { domain -> add(domain to domain) }
+                            state.selectedDomain?.let { current ->
+                                if (state.configuredDomains.none { it.equals(current, ignoreCase = true) }) {
+                                    add(current to current)
+                                }
+                            }
+                        }
+                        ChipDropdown(
+                            label = state.selectedDomain ?: stringResource(R.string.filter_domain),
+                            icon = Icons.Rounded.Language,
+                            options = domainOptions,
+                            selectedOption = state.selectedDomain,
+                            onSelect = viewModel::onDomainChange,
+                            highlighted = state.selectedDomain != null,
+                        )
+                    }
+                    if (state.showOwnerControls && (state.owners.isNotEmpty() || state.selectedOwner != null)) {
+                        val allOwnersLabel = stringResource(R.string.filter_all_owners)
+                        val unassignedLabel = stringResource(R.string.owner_unassigned)
+                        val ownerOptions = buildList<Pair<String?, String>> {
+                            add(null to allOwnersLabel)
+                            state.owners.forEach { item ->
+                                val key = item.email ?: UNASSIGNED_OWNER
+                                val name = item.email ?: unassignedLabel
+                                add(key to "$name (${item.count})")
+                            }
+                        }
+                        val ownerChipLabel = when (val current = state.selectedOwner) {
+                            null -> stringResource(R.string.filter_owner)
+                            UNASSIGNED_OWNER -> unassignedLabel
+                            else -> current
+                        }
+                        ChipDropdown(
+                            label = ownerChipLabel,
+                            icon = Icons.Rounded.Person,
+                            options = ownerOptions,
+                            selectedOption = state.selectedOwner,
+                            onSelect = viewModel::onOwnerChange,
+                            highlighted = state.selectedOwner != null,
+                        )
+                    }
                 }
                 if (state.selectedTags.isNotEmpty()) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp, vertical = 2.dp),
+                            .padding(horizontal = horizontalPadding, vertical = 2.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -309,13 +375,13 @@ fun LinksScreen(
             }
 
             if (state.searching) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
 
             Box(modifier = Modifier.fillMaxSize()) {
                 when {
                     state.loading || (state.loadingMore && state.links.isEmpty()) -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
+                        SinkLoadingIndicator(contained = true)
                     }
 
                     state.error != null && state.links.isEmpty() && state.searchResults == null -> EmptyState(
@@ -334,14 +400,47 @@ fun LinksScreen(
                                 title = stringResource(R.string.state_no_results),
                                 subtitle = stringResource(R.string.state_no_results_hint),
                             )
+                        } else if (widthClass.isWide) {
+                            LazyVerticalGrid(
+                                columns = GridCells.Adaptive(minSize = 340.dp),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .nestedScroll(scrollBehavior.nestedScrollConnection),
+                                contentPadding = PaddingValues(
+                                    start = horizontalPadding,
+                                    end = horizontalPadding,
+                                    top = 4.dp,
+                                    bottom = 100.dp,
+                                ),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                gridItems(results, key = { it.slug }, contentType = { "search-result" }) { item ->
+                                    SearchResultRow(
+                                        item = item,
+                                        host = state.host,
+                                        onClick = { onEdit(item.slug) },
+                                        onCopy = {
+                                            haptics.confirm()
+                                            copyToClipboard(
+                                                context,
+                                                context.getString(R.string.clip_label_short_link),
+                                                shortLinkUrl(state.baseUrl, item.slug, item.domain),
+                                            )
+                                            scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.snackbar_copied)) }
+                                        },
+                                        onAnalytics = { onAnalytics(item.slug) },
+                                    )
+                                }
+                            }
                         } else {
                             LazyColumn(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .nestedScroll(scrollBehavior.nestedScrollConnection),
                                 contentPadding = PaddingValues(
-                                    start = 16.dp,
-                                    end = 16.dp,
+                                    start = horizontalPadding,
+                                    end = horizontalPadding,
                                     top = 4.dp,
                                     bottom = 100.dp,
                                 ),
@@ -353,10 +452,11 @@ fun LinksScreen(
                                         host = state.host,
                                         onClick = { onEdit(item.slug) },
                                         onCopy = {
+                                            haptics.confirm()
                                             copyToClipboard(
                                                 context,
                                                 context.getString(R.string.clip_label_short_link),
-                                                buildShortUrl(state.baseUrl, item.slug),
+                                                shortLinkUrl(state.baseUrl, item.slug, item.domain),
                                             )
                                             scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.snackbar_copied)) }
                                         },
@@ -383,87 +483,178 @@ fun LinksScreen(
                         onAction = onCreate,
                     )
 
-                    else -> PullToRefreshBox(
+                    else -> SinkPullToRefreshBox(
                         isRefreshing = state.refreshing,
                         onRefresh = { viewModel.refresh(showIndicator = false, fromPull = true) },
                         modifier = Modifier.fillMaxSize(),
                     ) {
-                        val listState = rememberLazyListState()
-                        LaunchedEffect(
-                            listState,
-                            state.listComplete,
-                            state.loadingMore,
-                            state.loadMoreFailed,
-                            state.manualLoadMoreRequired,
-                            state.links.size,
-                        ) {
-                            if (state.listComplete || state.loadingMore || state.loadMoreFailed || state.manualLoadMoreRequired || state.links.isEmpty()) {
-                                return@LaunchedEffect
-                            }
-                            snapshotFlow {
-                                val info = listState.layoutInfo
-                                val total = info.totalItemsCount
-                                val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
-                                total > 0 && lastVisible >= total - 5
-                            }
-                                .distinctUntilChanged()
-                                .collect { shouldLoad ->
-                                    if (shouldLoad) viewModel.loadMore()
+                        if (widthClass.isWide) {
+                            val gridState = rememberLazyGridState()
+                            LaunchedEffect(
+                                gridState,
+                                state.listComplete,
+                                state.loadingMore,
+                                state.loadMoreFailed,
+                                state.manualLoadMoreRequired,
+                                state.links.size,
+                            ) {
+                                if (state.listComplete || state.loadingMore || state.loadMoreFailed || state.manualLoadMoreRequired || state.links.isEmpty()) {
+                                    return@LaunchedEffect
                                 }
-                        }
-
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .nestedScroll(scrollBehavior.nestedScrollConnection),
-                            contentPadding = PaddingValues(
-                                start = 16.dp,
-                                end = 16.dp,
-                                top = 4.dp,
-                                bottom = 100.dp,
-                            ),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            items(state.links, key = { it.slug }, contentType = { "link" }) { link ->
-                                LinkCard(
-                                    link = link,
-                                    counters = link.id?.let { state.counters[it] },
-                                    onOpen = { selectedLink = link },
-                                    onCopy = { copyLink(link) },
-                                    onOpenTarget = {
-                                        if (!openUrl(link.url)) {
-                                            scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.snackbar_no_browser)) }
-                                        }
-                                    },
-                                    onShare = {
-                                        shareText(context, buildShortUrl(state.baseUrl, link.slug))
-                                    },
-                                    onEdit = { onEdit(link.slug) },
-                                    onAnalytics = { onAnalytics(link.slug) },
-                                    onDelete = { pendingDelete = link },
-                                )
+                                snapshotFlow {
+                                    val info = gridState.layoutInfo
+                                    val total = info.totalItemsCount
+                                    val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+                                    total > 0 && lastVisible >= total - 6
+                                }
+                                    .distinctUntilChanged()
+                                    .collect { shouldLoad ->
+                                        if (shouldLoad) viewModel.loadMore()
+                                    }
                             }
-                            if (!state.listComplete) {
-                                item(key = "load-more", contentType = "load-more") {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(16.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        when {
-                                            state.loadingMore -> CircularProgressIndicator(
-                                                modifier = Modifier.size(24.dp),
-                                                strokeWidth = 2.dp,
-                                            )
 
-                                            state.loadMoreFailed -> TextButton(onClick = { viewModel.loadMore() }) {
-                                                Text(stringResource(R.string.action_retry))
+                            LazyVerticalGrid(
+                                state = gridState,
+                                columns = GridCells.Adaptive(minSize = 360.dp),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .nestedScroll(scrollBehavior.nestedScrollConnection),
+                                contentPadding = PaddingValues(
+                                    start = horizontalPadding,
+                                    end = horizontalPadding,
+                                    top = 4.dp,
+                                    bottom = 100.dp,
+                                ),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                gridItems(state.links, key = { it.slug }, contentType = { "link" }) { link ->
+                                    LinkCard(
+                                        link = link,
+                                        host = state.host,
+                                        counters = link.id?.let { state.counters[it] },
+                                        showOwnerControls = state.showOwnerControls,
+                                        onOpen = { selectedLink = link },
+                                        onCopy = { copyLink(link) },
+                                        onOpenTarget = {
+                                            if (!openUrl(link.url)) {
+                                                scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.snackbar_no_browser)) }
                                             }
+                                        },
+                                        onShare = {
+                                            shareText(context, shortLinkUrl(state.baseUrl, link.slug, link.domain))
+                                        },
+                                        onEdit = { onEdit(link.slug) },
+                                        onAnalytics = { onAnalytics(link.slug) },
+                                        onReassignOwner = { pendingReassignOwner = link },
+                                        onDelete = { pendingDelete = link },
+                                    )
+                                }
+                                if (!state.listComplete) {
+                                    item(
+                                        key = "load-more",
+                                        contentType = "load-more",
+                                        span = { GridItemSpan(maxLineSpan) },
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(16.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            when {
+                                                state.loadingMore -> SinkLoadingIndicator(modifier = Modifier.size(32.dp))
 
-                                            state.manualLoadMoreRequired -> TextButton(onClick = { viewModel.loadMore() }) {
-                                                Text(stringResource(R.string.action_load_more))
+                                                state.loadMoreFailed -> TextButton(onClick = { viewModel.loadMore() }) {
+                                                    Text(stringResource(R.string.action_retry))
+                                                }
+
+                                                state.manualLoadMoreRequired -> TextButton(onClick = { viewModel.loadMore() }) {
+                                                    Text(stringResource(R.string.action_load_more))
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            val listState = rememberLazyListState()
+                            LaunchedEffect(
+                                listState,
+                                state.listComplete,
+                                state.loadingMore,
+                                state.loadMoreFailed,
+                                state.manualLoadMoreRequired,
+                                state.links.size,
+                            ) {
+                                if (state.listComplete || state.loadingMore || state.loadMoreFailed || state.manualLoadMoreRequired || state.links.isEmpty()) {
+                                    return@LaunchedEffect
+                                }
+                                snapshotFlow {
+                                    val info = listState.layoutInfo
+                                    val total = info.totalItemsCount
+                                    val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+                                    total > 0 && lastVisible >= total - 5
+                                }
+                                    .distinctUntilChanged()
+                                    .collect { shouldLoad ->
+                                        if (shouldLoad) viewModel.loadMore()
+                                    }
+                            }
+
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .nestedScroll(scrollBehavior.nestedScrollConnection),
+                                contentPadding = PaddingValues(
+                                    start = horizontalPadding,
+                                    end = horizontalPadding,
+                                    top = 4.dp,
+                                    bottom = 100.dp,
+                                ),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                items(state.links, key = { it.slug }, contentType = { "link" }) { link ->
+                                    LinkCard(
+                                        link = link,
+                                        host = state.host,
+                                        counters = link.id?.let { state.counters[it] },
+                                        showOwnerControls = state.showOwnerControls,
+                                        onOpen = { selectedLink = link },
+                                        onCopy = { copyLink(link) },
+                                        onOpenTarget = {
+                                            if (!openUrl(link.url)) {
+                                                scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.snackbar_no_browser)) }
+                                            }
+                                        },
+                                        onShare = {
+                                            shareText(context, shortLinkUrl(state.baseUrl, link.slug, link.domain))
+                                        },
+                                        onEdit = { onEdit(link.slug) },
+                                        onAnalytics = { onAnalytics(link.slug) },
+                                        onReassignOwner = { pendingReassignOwner = link },
+                                        onDelete = { pendingDelete = link },
+                                    )
+                                }
+                                if (!state.listComplete) {
+                                    item(key = "load-more", contentType = "load-more") {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(16.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            when {
+                                                state.loadingMore -> SinkLoadingIndicator(modifier = Modifier.size(32.dp))
+
+                                                state.loadMoreFailed -> TextButton(onClick = { viewModel.loadMore() }) {
+                                                    Text(stringResource(R.string.action_retry))
+                                                }
+
+                                                state.manualLoadMoreRequired -> TextButton(onClick = { viewModel.loadMore() }) {
+                                                    Text(stringResource(R.string.action_load_more))
+                                                }
                                             }
                                         }
                                     }
@@ -477,12 +668,13 @@ fun LinksScreen(
     }
 
     selectedLink?.let { link ->
-        val shortUrl = buildShortUrl(state.baseUrl, link.slug)
+        val shortUrl = shortLinkUrl(state.baseUrl, link.slug, link.domain)
         LinkDetailSheet(
             link = link,
             counters = link.id?.let { state.counters[it] },
-            host = state.host,
+            host = link.domain ?: state.host,
             shortUrl = shortUrl,
+            showOwnerControls = state.showOwnerControls,
             onDismiss = { selectedLink = null },
             onCopy = { copyLink(link) },
             onOpen = { if (!openUrl(shortUrl)) scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.snackbar_no_browser)) } },
@@ -496,6 +688,10 @@ fun LinksScreen(
                 selectedLink = null
                 onAnalytics(link.slug)
             },
+            onReassignOwner = {
+                selectedLink = null
+                pendingReassignOwner = link
+            },
             onDelete = {
                 selectedLink = null
                 pendingDelete = link
@@ -504,14 +700,24 @@ fun LinksScreen(
     }
 
     pendingDelete?.let { link ->
-        ConfirmDialog(
-            title = stringResource(R.string.dialog_delete_title),
-            message = stringResource(R.string.dialog_delete_message, link.slug),
-            onConfirm = {
-                viewModel.delete(link)
+        DeleteLinkDialog(
+            slug = link.slug,
+            onConfirm = { deleteAssets ->
+                viewModel.delete(link, deleteAssets = deleteAssets)
                 pendingDelete = null
             },
             onDismiss = { pendingDelete = null },
+        )
+    }
+
+    pendingReassignOwner?.let { link ->
+        ReassignOwnerDialog(
+            link = link,
+            onConfirm = { email ->
+                viewModel.reassignOwner(link, email)
+                pendingReassignOwner = null
+            },
+            onDismiss = { pendingReassignOwner = null },
         )
     }
 
@@ -540,12 +746,17 @@ private fun ChipDropdown(
     options: List<Pair<String?, String>>,
     selectedOption: String?,
     onSelect: (String?) -> Unit,
+    highlighted: Boolean = true,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val haptics = rememberAppHaptics()
     Box {
         FilterChip(
-            selected = true,
-            onClick = { expanded = true },
+            selected = highlighted,
+            onClick = {
+                haptics.tap()
+                expanded = true
+            },
             label = { Text(label) },
             leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
             trailingIcon = { Icon(Icons.Rounded.ArrowDropDown, contentDescription = null) },
@@ -555,6 +766,7 @@ private fun ChipDropdown(
                 DropdownMenuItem(
                     text = { Text(text) },
                     onClick = {
+                        haptics.tick()
                         expanded = false
                         onSelect(value)
                     },
@@ -604,20 +816,31 @@ private fun ChipDropdown(
 @Composable
 private fun LinkCard(
     link: Link,
+    host: String,
     counters: LinkCounters?,
+    showOwnerControls: Boolean,
     onOpen: () -> Unit,
     onCopy: () -> Unit,
     onOpenTarget: () -> Unit,
     onShare: () -> Unit,
     onEdit: () -> Unit,
     onAnalytics: () -> Unit,
+    onReassignOwner: () -> Unit,
     onDelete: () -> Unit,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
-    val summary = remember(link.title, link.description, link.comment) {
-        link.title?.trim()?.takeIf { it.isNotEmpty() }
-            ?: link.description?.trim()?.takeIf { it.isNotEmpty() }
-            ?: link.comment?.trim()?.takeIf { it.isNotEmpty() }
+    val commentTitle = remember(link.comment) { link.comment?.trim()?.takeIf { it.isNotEmpty() } }
+    val shortDisplay = remember(host, link.slug, link.domain) {
+        if (!link.domain.isNullOrBlank()) shortLinkDisplay(host, link.slug, link.domain) else link.slug
+    }
+    val primaryTitle = commentTitle ?: shortDisplay
+    val subtitle = remember(commentTitle, shortDisplay, link.title, link.description) {
+        if (commentTitle != null) {
+            shortDisplay
+        } else {
+            link.title?.trim()?.takeIf { it.isNotEmpty() }
+                ?: link.description?.trim()?.takeIf { it.isNotEmpty() }
+        }
     }
     val createdDate = remember(link.createdAt) { formatDate(link.createdAt) ?: "-" }
     val expirationDate = remember(link.expiration) { link.expiration?.let { formatDate(it) ?: "-" } }
@@ -633,12 +856,12 @@ private fun LinkCard(
             modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 6.dp, bottom = 14.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                LinkFavicon(url = link.url, size = 40.dp)
+                LinkFavicon(url = link.url, size = 40.dp, customFavicon = link.favicon)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = link.slug,
+                            text = primaryTitle,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
@@ -669,12 +892,22 @@ private fun LinkCard(
                             }
                         }
                     }
-                    if (!summary.isNullOrEmpty()) {
+                    if (!subtitle.isNullOrEmpty()) {
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = summary,
+                            text = subtitle,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (showOwnerControls && !link.ownerEmail.isNullOrBlank()) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = link.ownerEmail,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -723,6 +956,16 @@ private fun LinkCard(
                                 onEdit()
                             },
                         )
+                        if (showOwnerControls) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.menu_reassign_owner)) },
+                                leadingIcon = { Icon(Icons.Rounded.ManageAccounts, contentDescription = null) },
+                                onClick = {
+                                    menuExpanded = false
+                                    onReassignOwner()
+                                },
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) },
                             leadingIcon = {
@@ -894,7 +1137,7 @@ private fun SearchResultRow(
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = "$host/${item.slug}",
+                    text = shortLinkDisplay(host, item.slug, item.domain),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary,
                     maxLines = 1,
@@ -937,6 +1180,8 @@ private fun TagPickerSheet(
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    val haptics = rememberAppHaptics()
     var selected by remember(initialSelected) { mutableStateOf(initialSelected) }
     var matchMode by remember(initialMatchMode) { mutableStateOf(initialMatchMode) }
     var search by remember { mutableStateOf("") }
@@ -998,14 +1243,20 @@ private fun TagPickerSheet(
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                     SegmentedButton(
                         selected = matchMode == TagMatchMode.ALL,
-                        onClick = { matchMode = TagMatchMode.ALL },
+                        onClick = {
+                            haptics.tick()
+                            matchMode = TagMatchMode.ALL
+                        },
                         shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
                     ) {
                         Text(stringResource(R.string.filter_tag_match_all))
                     }
                     SegmentedButton(
                         selected = matchMode == TagMatchMode.ANY,
-                        onClick = { matchMode = TagMatchMode.ANY },
+                        onClick = {
+                            haptics.tick()
+                            matchMode = TagMatchMode.ANY
+                        },
                         shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
                     ) {
                         Text(stringResource(R.string.filter_tag_match_any))
@@ -1065,7 +1316,18 @@ private fun TagPickerSheet(
             }
 
             Button(
-                onClick = { onApply(selected, matchMode) },
+                onClick = {
+                    haptics.confirm()
+                    val appliedTags = selected
+                    val appliedMode = matchMode
+                    scope.launch {
+                        try {
+                            sheetState.hide()
+                        } finally {
+                            onApply(appliedTags, appliedMode)
+                        }
+                    }
+                },
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
@@ -1087,6 +1349,7 @@ private fun LinkDetailSheet(
     counters: LinkCounters?,
     host: String,
     shortUrl: String,
+    showOwnerControls: Boolean,
     onDismiss: () -> Unit,
     onCopy: () -> Unit,
     onOpen: () -> Unit,
@@ -1094,9 +1357,20 @@ private fun LinkDetailSheet(
     onQrCode: () -> Unit,
     onEdit: () -> Unit,
     onAnalytics: () -> Unit,
+    onReassignOwner: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    fun dismissAndRun(action: () -> Unit) {
+        scope.launch {
+            try {
+                sheetState.hide()
+            } finally {
+                action()
+            }
+        }
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -1112,7 +1386,7 @@ private fun LinkDetailSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                LinkFavicon(url = link.url, size = 44.dp)
+                LinkFavicon(url = link.url, size = 44.dp, customFavicon = link.favicon)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -1171,9 +1445,15 @@ private fun LinkDetailSheet(
             if (link.expiration != null) {
                 InfoRow(stringResource(R.string.info_expires), formatDateTime(link.expiration) ?: "-")
             }
+            if (showOwnerControls) {
+                InfoRow(
+                    stringResource(R.string.filter_owner),
+                    link.ownerEmail?.takeIf { it.isNotBlank() } ?: stringResource(R.string.owner_unassigned),
+                )
+            }
             if (counters != null) {
                 Surface(
-                    onClick = onAnalytics,
+                    onClick = { dismissAndRun(onAnalytics) },
                     shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier.fillMaxWidth(),
@@ -1240,19 +1520,26 @@ private fun LinkDetailSheet(
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.action_open))
                 }
-                OutlinedButton(onClick = onAnalytics, modifier = Modifier.weight(1f)) {
+                OutlinedButton(onClick = { dismissAndRun(onAnalytics) }, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Rounded.Analytics, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.action_analytics))
                 }
             }
+            if (showOwnerControls) {
+                OutlinedButton(onClick = { dismissAndRun(onReassignOwner) }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Rounded.ManageAccounts, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.menu_reassign_owner))
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f)) {
+                OutlinedButton(onClick = { dismissAndRun(onEdit) }, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.action_edit))
                 }
-                TextButton(onClick = onDelete, modifier = Modifier.weight(1f)) {
+                TextButton(onClick = { dismissAndRun(onDelete) }, modifier = Modifier.weight(1f)) {
                     Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
                 }
             }
@@ -1263,4 +1550,112 @@ private fun LinkDetailSheet(
             )
         }
     }
+}
+
+@Composable
+private fun DeleteLinkDialog(
+    slug: String,
+    onConfirm: (deleteAssets: Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var deleteAssets by remember { mutableStateOf(false) }
+    val haptics = rememberAppHaptics()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.dialog_delete_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.dialog_delete_message, slug))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable {
+                            deleteAssets = !deleteAssets
+                            haptics.toggle(deleteAssets)
+                        }
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(
+                        checked = deleteAssets,
+                        onCheckedChange = {
+                            deleteAssets = it
+                            haptics.toggle(it)
+                        },
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.dialog_delete_assets_label),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                haptics.reject()
+                onConfirm(deleteAssets)
+            }) {
+                Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun ReassignOwnerDialog(
+    link: Link,
+    onConfirm: (ownerEmail: String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var email by remember(link.slug, link.ownerEmail) { mutableStateOf(link.ownerEmail.orEmpty()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.dialog_owner_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.field_owner_email),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    if (email.isNotBlank()) {
+                        TextButton(onClick = { email = "" }) {
+                            Text(stringResource(R.string.action_unassign))
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = { email = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    placeholder = { Text("user@example.com") },
+                    supportingText = { Text(stringResource(R.string.field_owner_email_hint)) },
+                    shape = MaterialTheme.shapes.medium,
+                    colors = sinkTextFieldColors(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(email.trim().ifEmpty { null }) }) {
+                Text(stringResource(R.string.action_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        },
+    )
 }

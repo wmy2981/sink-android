@@ -46,6 +46,59 @@ fun isValidHttpUrl(raw: String): Boolean {
     return url.host.isNotBlank()
 }
 
+/** Matches upstream Sink FaviconSchema: relative `/path` (not `//...`) or http(s) URL, max 128 chars. */
+fun isValidFaviconUrl(raw: String): Boolean {
+    val value = raw.trim()
+    if (value.isEmpty() || value.length > MAX_FAVICON_LENGTH) return false
+    if (value.startsWith('/')) return !value.startsWith("//")
+    return isValidHttpUrl(value)
+}
+
+/**
+ * Normalizes a host or origin string (e.g. `https://Go.Example.com/` or `go.example.com:8787`)
+ * into a lowercase host without protocol, path, query, or hash. Matches upstream `normalizeDomain`.
+ */
+fun normalizeDomain(raw: String): String? {
+    val trimmed = raw.trim()
+    if (trimmed.isEmpty() || trimmed.length > MAX_DOMAIN_LENGTH || trimmed.any { it.isWhitespace() }) {
+        return null
+    }
+    val candidate = if (trimmed.contains("://")) trimmed else "https://$trimmed"
+    val parsed = candidate.toHttpUrlOrNull() ?: return null
+    if (parsed.scheme != "http" && parsed.scheme != "https") return null
+    if (parsed.username.isNotEmpty() || parsed.password.isNotEmpty()) return null
+    if (parsed.encodedQuery != null || parsed.fragment != null) return null
+    if (parsed.encodedPath != "/" && parsed.encodedPath.isNotEmpty()) return null
+    if (parsed.host.isBlank()) return null
+
+    val isDefaultPort = (parsed.scheme == "http" && parsed.port == 80) ||
+        (parsed.scheme == "https" && parsed.port == 443)
+    val hostWithPort = if (isDefaultPort) {
+        parsed.host.lowercase(Locale.ROOT)
+    } else {
+        "${parsed.host.lowercase(Locale.ROOT)}:${parsed.port}"
+    }
+    return hostWithPort.takeIf { it.length <= MAX_DOMAIN_LENGTH }
+}
+
+/** Builds the canonical short URL, using the link's custom domain when set. */
+fun shortLinkUrl(baseUrl: String, slug: String, domain: String? = null): String {
+    val cleanSlug = slug.trimStart('/')
+    val normalizedDomain = domain?.let(::normalizeDomain)
+    if (normalizedDomain != null) {
+        val scheme = if (baseUrl.trim().startsWith("http://", ignoreCase = true)) "http" else "https"
+        return "$scheme://$normalizedDomain/$cleanSlug"
+    }
+    return "${baseUrl.trimEnd('/')}/$cleanSlug"
+}
+
+/** Compact display form (`host/slug`) using the link's custom domain when set. */
+fun shortLinkDisplay(defaultHost: String, slug: String, domain: String? = null): String {
+    val cleanSlug = slug.trimStart('/')
+    val host = domain?.let(::normalizeDomain) ?: defaultHost
+    return if (host.isNotBlank()) "$host/$cleanSlug" else "/$cleanSlug"
+}
+
 /** End of the selected day in unix seconds, matching a "valid until" date. */
 fun endOfDayEpochSeconds(utcMillis: Long): Long =
     Instant.ofEpochMilli(utcMillis)
@@ -67,7 +120,6 @@ fun datePickerMillis(epochSeconds: Long?): Long? = epochSeconds?.let {
         .toInstant()
         .toEpochMilli()
 }
-
 
 /**
  * Decodes percent-encoded UTF-8 sequences for display only. Unlike [java.net.URLDecoder]
@@ -104,16 +156,27 @@ fun decodeUrlForDisplay(raw: String): String {
 
 /** Sink marks a stored password with this prefix instead of returning the secret. */
 const val LINK_PASSWORD_MASK_PREFIX = "__SINK_MASKED__"
+const val LINK_PASSWORD_MASK_FALLBACK = "••••••••"
 
 const val MAX_COMMENT_LENGTH = 2048
 const val MAX_TITLE_LENGTH = 256
 const val MAX_DESCRIPTION_LENGTH = 2048
 const val MAX_PASSWORD_LENGTH = 128
+const val MAX_DOMAIN_LENGTH = 255
+const val MAX_FAVICON_LENGTH = 128
 const val MAX_TAGS = 10
 const val MAX_TAG_LENGTH = 32
 const val MAX_IMAGE_BYTES = 5 * 1024 * 1024
+const val MAX_FAVICON_BYTES = 1024 * 1024
 
 val IMAGE_MIME_TYPES = setOf("image/jpeg", "image/png", "image/webp", "image/gif")
+val FAVICON_MIME_TYPES = setOf(
+    "image/png",
+    "image/jpeg",
+    "image/webp",
+    "image/x-icon",
+    "image/vnd.microsoft.icon",
+)
 
 private const val SLUG_ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz"
 
@@ -121,6 +184,7 @@ private const val SLUG_ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz"
 const val DEFAULT_SLUG_LENGTH = 6
 
 private val slugDefaultLengthPattern = Regex("""slugDefaultLength\s*:\s*"?(\d{1,4})"?""")
+private val configuredDomainsPattern = Regex("""\bdomains\s*:\s*"([^"]*)"""")
 
 /**
  * Reads the instance's configured random-slug length from the Nuxt runtime config embedded in
@@ -130,7 +194,31 @@ private val slugDefaultLengthPattern = Regex("""slugDefaultLength\s*:\s*"?(\d{1,
 fun parseSlugDefaultLength(html: String): Int? =
     slugDefaultLengthPattern.find(html)?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it in 1..2048 }
 
+/**
+ * Reads the instance's configured `NUXT_PUBLIC_DOMAINS` list from the Nuxt runtime config
+ * embedded in the dashboard HTML.
+ */
+fun parseConfiguredDomains(html: String): List<String> {
+    val raw = configuredDomainsPattern.find(html)?.groupValues?.get(1) ?: return emptyList()
+    return raw.split(',')
+        .mapNotNull(::normalizeDomain)
+        .distinct()
+}
+
 fun isMaskedLinkPassword(value: String?): Boolean = value?.startsWith(LINK_PASSWORD_MASK_PREFIX) == true
+
+/**
+ * Formats a masked password returned by Sink (`__SINK_MASKED__•••xyz` or `__SINK_MASKED__••••••••`)
+ * into a display-only placeholder string, matching upstream `formatMaskedLinkPasswordPlaceholder`.
+ */
+fun formatMaskedLinkPasswordPlaceholder(password: String?): String {
+    if (password.isNullOrBlank()) return ""
+    return if (isMaskedLinkPassword(password)) {
+        password.removePrefix(LINK_PASSWORD_MASK_PREFIX).ifBlank { LINK_PASSWORD_MASK_FALLBACK }
+    } else {
+        LINK_PASSWORD_MASK_FALLBACK
+    }
+}
 
 /** Matches Sink's default slug format: six characters, no look-alikes. */
 fun randomSlug(length: Int = 6): String = buildString(length) {
@@ -141,9 +229,9 @@ fun randomSlug(length: Int = 6): String = buildString(length) {
 fun hostOfLink(url: String): String? =
     runCatching { URI(url).host }.getOrNull()?.takeIf { it.isNotBlank() }
 
-/** Same favicon endpoint and Sink fallback image the web dashboard uses. */
+/** Same favicon endpoint the upstream Sink v0.3.2+ web dashboard uses. */
 fun faviconUrlForHost(host: String): String =
-    "https://unavatar.webp.se/$host?fallback=https://sink.cool/icon.png"
+    "https://favicon.domain.pizza/$host?large=true"
 
 /** Turns a stored asset path such as `/_assets/images/...` into an absolute URL. */
 fun resolveAssetUrl(baseUrl: String, path: String): String {

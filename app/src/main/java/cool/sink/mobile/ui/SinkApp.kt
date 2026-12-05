@@ -1,20 +1,39 @@
 package cool.sink.mobile.ui
 
 import android.net.Uri
+import androidx.annotation.StringRes
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.FactCheck
 import androidx.compose.material.icons.automirrored.rounded.FactCheck
+import androidx.compose.material.icons.outlined.Analytics
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.rounded.Analytics
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Link
@@ -23,21 +42,30 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailDefaults
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -47,6 +75,8 @@ import androidx.navigation.navArgument
 import cool.sink.mobile.AppContainer
 import cool.sink.mobile.R
 import cool.sink.mobile.data.Settings
+import cool.sink.mobile.ui.layout.LocalAppWidthClass
+import cool.sink.mobile.ui.layout.rememberAppWidthClass
 import cool.sink.mobile.ui.screens.AnalyticsScreen
 import cool.sink.mobile.ui.screens.ConnectScreen
 import cool.sink.mobile.ui.screens.LinkCheckScreen
@@ -59,6 +89,7 @@ import cool.sink.mobile.ui.theme.SinkTheme
 
 private object Routes {
     const val CONNECT = "connect"
+    const val MAIN = "main"
     const val LINKS = "links"
     const val ANALYTICS = "analytics"
     const val REALTIME = "realtime"
@@ -69,15 +100,39 @@ private object Routes {
     const val SETTINGS = "settings"
 }
 
-private val TopLevelRoutes = setOf(
-    Routes.LINKS,
-    Routes.ANALYTICS,
-    Routes.REALTIME,
-    Routes.CHECK,
-    Routes.MIGRATE,
+private data class TopLevelDestination(
+    val route: String,
+    @StringRes val labelRes: Int,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector,
 )
 
+private val TopLevelDestinations = listOf(
+    TopLevelDestination(Routes.LINKS, R.string.nav_links, Icons.Rounded.Link, Icons.Outlined.Link),
+    TopLevelDestination(Routes.ANALYTICS, R.string.nav_analytics, Icons.Rounded.Analytics, Icons.Outlined.Analytics),
+    TopLevelDestination(Routes.REALTIME, R.string.nav_realtime, Icons.Rounded.Bolt, Icons.Outlined.Bolt),
+    TopLevelDestination(
+        Routes.CHECK,
+        R.string.nav_check,
+        Icons.AutoMirrored.Rounded.FactCheck,
+        Icons.AutoMirrored.Outlined.FactCheck,
+    ),
+    TopLevelDestination(Routes.MIGRATE, R.string.nav_migrate, Icons.Rounded.Storage, Icons.Outlined.Storage),
+)
+
+private val M3StandardEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+
 val LocalSettings = compositionLocalOf { Settings() }
+
+private fun NavHostController.navigateTopLevel(route: String) {
+    navigate(route) {
+        popUpTo(graph.findStartDestination().id) {
+            saveState = true
+        }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
 
 @Composable
 fun SinkApp(container: AppContainer) {
@@ -90,212 +145,52 @@ fun SinkApp(container: AppContainer) {
         return
     }
 
+    val widthClass = rememberAppWidthClass()
+
     SinkTheme(
         themeMode = current.themeMode,
         dynamicColor = current.dynamicColor,
         themePalette = current.themePalette,
     ) {
-        CompositionLocalProvider(LocalSettings provides current) {
+        CompositionLocalProvider(
+            LocalSettings provides current,
+            LocalAppWidthClass provides widthClass,
+        ) {
             Surface(
                 modifier = Modifier.fillMaxSize(),
                 color = MaterialTheme.colorScheme.background,
             ) {
-                val navController = rememberNavController()
+                val rootNavController = rememberNavController()
                 val startDestination = remember {
-                    if (current.isConnected) Routes.LINKS else Routes.CONNECT
+                    if (current.isConnected) Routes.MAIN else Routes.CONNECT
                 }
-                val backStackEntry by navController.currentBackStackEntryAsState()
-                val currentRoute = backStackEntry?.destination?.route
-                val showBottomBar = currentRoute in TopLevelRoutes
 
-            Scaffold(
-                contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                bottomBar = {
-                    if (showBottomBar) {
-                        NavigationBar {
-                            val linkSelected = backStackEntry?.destination?.hierarchy?.any { it.route == Routes.LINKS } == true
-                            val analyticsSelected = backStackEntry?.destination?.hierarchy?.any { it.route == Routes.ANALYTICS } == true
-                            val realtimeSelected = backStackEntry?.destination?.hierarchy?.any { it.route == Routes.REALTIME } == true
-                            val checkSelected = backStackEntry?.destination?.hierarchy?.any { it.route == Routes.CHECK } == true
-                            val migrateSelected = backStackEntry?.destination?.hierarchy?.any { it.route == Routes.MIGRATE } == true
-
-                            NavigationBarItem(
-                                selected = linkSelected,
-                                onClick = {
-                                    navController.navigate(Routes.LINKS) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
-                                        }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                },
-                                icon = {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Link,
-                                        contentDescription = null,
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = stringResource(R.string.nav_links),
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                },
-                            )
-                            NavigationBarItem(
-                                selected = analyticsSelected,
-                                onClick = {
-                                    navController.navigate(Routes.ANALYTICS) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
-                                        }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                },
-                                icon = {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Analytics,
-                                        contentDescription = null,
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = stringResource(R.string.nav_analytics),
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                },
-                            )
-                            NavigationBarItem(
-                                selected = realtimeSelected,
-                                onClick = {
-                                    navController.navigate(Routes.REALTIME) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
-                                        }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                },
-                                icon = {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Bolt,
-                                        contentDescription = null,
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = stringResource(R.string.nav_realtime),
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                },
-                            )
-                            NavigationBarItem(
-                                selected = checkSelected,
-                                onClick = {
-                                    navController.navigate(Routes.CHECK) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
-                                        }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                },
-                                icon = {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.FactCheck,
-                                        contentDescription = null,
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = stringResource(R.string.nav_check),
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                },
-                            )
-                            NavigationBarItem(
-                                selected = migrateSelected,
-                                onClick = {
-                                    navController.navigate(Routes.MIGRATE) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
-                                        }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                },
-                                icon = {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Storage,
-                                        contentDescription = null,
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = stringResource(R.string.nav_migrate),
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                },
-                            )
-                        }
-                    }
-                },
-            ) { innerPadding ->
                 NavHost(
-                    navController = navController,
+                    navController = rootNavController,
                     startDestination = startDestination,
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(innerPadding)
-                        .consumeWindowInsets(innerPadding),
+                        .clipToBounds(),
                     enterTransition = {
-                        if (targetState.destination.route in TopLevelRoutes && initialState.destination.route in TopLevelRoutes) {
-                            fadeIn(animationSpec = tween(180))
-                        } else {
-                            slideInHorizontally(animationSpec = tween(240)) { fullWidth -> fullWidth }
-                        }
+                        fadeIn(animationSpec = tween(220, easing = M3StandardEasing)) +
+                            scaleIn(initialScale = 0.96f, animationSpec = tween(220, easing = M3StandardEasing))
                     },
                     exitTransition = {
-                        if (targetState.destination.route in TopLevelRoutes && initialState.destination.route in TopLevelRoutes) {
-                            fadeOut(animationSpec = tween(150))
-                        } else {
-                            slideOutHorizontally(animationSpec = tween(240)) { fullWidth -> -fullWidth / 4 } +
-                                fadeOut(animationSpec = tween(180))
-                        }
+                        fadeOut(animationSpec = tween(140, easing = M3StandardEasing))
                     },
                     popEnterTransition = {
-                        if (targetState.destination.route in TopLevelRoutes && initialState.destination.route in TopLevelRoutes) {
-                            fadeIn(animationSpec = tween(180))
-                        } else {
-                            slideInHorizontally(animationSpec = tween(240)) { fullWidth -> -fullWidth / 4 } +
-                                fadeIn(animationSpec = tween(180))
-                        }
+                        fadeIn(animationSpec = tween(200, delayMillis = 50, easing = M3StandardEasing))
                     },
                     popExitTransition = {
-                        if (targetState.destination.route in TopLevelRoutes && initialState.destination.route in TopLevelRoutes) {
-                            fadeOut(animationSpec = tween(150))
-                        } else {
-                            slideOutHorizontally(animationSpec = tween(240)) { fullWidth -> fullWidth }
-                        }
+                        scaleOut(targetScale = 0.94f, animationSpec = tween(220, easing = M3StandardEasing)) +
+                            fadeOut(animationSpec = tween(120, delayMillis = 80, easing = M3StandardEasing))
                     },
                 ) {
                     composable(Routes.CONNECT) {
                         ConnectScreen(
                             repository = container.repository,
                             onConnected = {
-                                navController.navigate(Routes.LINKS) {
+                                rootNavController.navigate(Routes.MAIN) {
                                     popUpTo(Routes.CONNECT) { inclusive = true }
                                     launchSingleTop = true
                                 }
@@ -303,62 +198,22 @@ fun SinkApp(container: AppContainer) {
                         )
                     }
 
-                    composable(Routes.LINKS) { entry ->
-                        val refreshSignal by entry.savedStateHandle
+                    composable(Routes.MAIN) { mainEntry ->
+                        val refreshSignal by mainEntry.savedStateHandle
                             .getStateFlow("links_refresh", false)
                             .collectAsStateWithLifecycle()
-                        LinksScreen(
-                            repository = container.repository,
+                        MainShell(
+                            container = container,
                             refreshSignal = refreshSignal,
-                            onRefreshHandled = { entry.savedStateHandle["links_refresh"] = false },
-                            onCreate = { navController.navigate("edit") },
+                            onRefreshHandled = { mainEntry.savedStateHandle["links_refresh"] = false },
+                            onCreate = { rootNavController.navigate("edit") },
                             onEdit = { slug ->
-                                navController.navigate("edit?slug=${Uri.encode(slug)}")
+                                rootNavController.navigate("edit?slug=${Uri.encode(slug)}")
                             },
                             onAnalytics = { slug ->
-                                navController.navigate("analytics/link?slug=${Uri.encode(slug)}")
+                                rootNavController.navigate("analytics/link?slug=${Uri.encode(slug)}")
                             },
-                            onSettings = { navController.navigate(Routes.SETTINGS) },
-                        )
-                    }
-
-                    composable(Routes.ANALYTICS) {
-                        AnalyticsScreen(
-                            repository = container.repository,
-                            onSettings = { navController.navigate(Routes.SETTINGS) },
-                            onOpenLinkAnalytics = { slug ->
-                                navController.navigate("analytics/link?slug=${Uri.encode(slug)}")
-                            },
-                        )
-                    }
-
-                    composable(Routes.REALTIME) {
-                        RealtimeScreen(
-                            repository = container.repository,
-                            onSettings = { navController.navigate(Routes.SETTINGS) },
-                            onOpenLinkAnalytics = { slug ->
-                                navController.navigate("analytics/link?slug=${Uri.encode(slug)}")
-                            },
-                        )
-                    }
-
-                    composable(Routes.CHECK) {
-                        LinkCheckScreen(
-                            repository = container.repository,
-                            onSettings = { navController.navigate(Routes.SETTINGS) },
-                            onEditLink = { slug ->
-                                navController.navigate("edit?slug=${Uri.encode(slug)}")
-                            },
-                            onAnalyticsLink = { slug ->
-                                navController.navigate("analytics/link?slug=${Uri.encode(slug)}")
-                            },
-                        )
-                    }
-
-                    composable(Routes.MIGRATE) {
-                        MigrateScreen(
-                            repository = container.repository,
-                            onSettings = { navController.navigate(Routes.SETTINGS) },
+                            onSettings = { rootNavController.navigate(Routes.SETTINGS) },
                         )
                     }
 
@@ -380,9 +235,9 @@ fun SinkApp(container: AppContainer) {
                             slug = slug,
                             refreshSignal = refreshSignal,
                             onRefreshHandled = { entry.savedStateHandle["links_refresh"] = false },
-                            onBack = { navController.popBackStack() },
+                            onBack = { rootNavController.popBackStack() },
                             onEditLink = { targetSlug ->
-                                navController.navigate("edit?slug=${Uri.encode(targetSlug)}")
+                                rootNavController.navigate("edit?slug=${Uri.encode(targetSlug)}")
                             },
                         )
                     }
@@ -401,12 +256,12 @@ fun SinkApp(container: AppContainer) {
                         LinkEditScreen(
                             repository = container.repository,
                             slug = slug,
-                            onBack = { navController.popBackStack() },
+                            onBack = { rootNavController.popBackStack() },
                             onSaved = {
-                                navController.previousBackStackEntry
+                                rootNavController.previousBackStackEntry
                                     ?.savedStateHandle
                                     ?.set("links_refresh", true)
-                                navController.popBackStack()
+                                rootNavController.popBackStack()
                             },
                         )
                     }
@@ -415,9 +270,9 @@ fun SinkApp(container: AppContainer) {
                         SettingsScreen(
                             repository = container.repository,
                             settingsStore = container.settingsStore,
-                            onBack = { navController.popBackStack() },
+                            onBack = { rootNavController.popBackStack() },
                             onDisconnected = {
-                                navController.navigate(Routes.CONNECT) {
+                                rootNavController.navigate(Routes.CONNECT) {
                                     popUpTo(0) { inclusive = true }
                                     launchSingleTop = true
                                 }
@@ -427,6 +282,193 @@ fun SinkApp(container: AppContainer) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun MainShell(
+    container: AppContainer,
+    refreshSignal: Boolean,
+    onRefreshHandled: () -> Unit,
+    onCreate: () -> Unit,
+    onEdit: (String) -> Unit,
+    onAnalytics: (String) -> Unit,
+    onSettings: () -> Unit,
+) {
+    val widthClass = LocalAppWidthClass.current
+    val haptics = rememberAppHaptics()
+    val topLevelNavController = rememberNavController()
+    val backStackEntry by topLevelNavController.currentBackStackEntryAsState()
+
+    val tabContent: @Composable (Modifier) -> Unit = { modifier ->
+        NavHost(
+            navController = topLevelNavController,
+            startDestination = Routes.LINKS,
+            modifier = modifier.clipToBounds(),
+            enterTransition = {
+                fadeIn(animationSpec = tween(200, easing = M3StandardEasing)) +
+                    scaleIn(initialScale = 0.98f, animationSpec = tween(200, easing = M3StandardEasing))
+            },
+            exitTransition = { fadeOut(animationSpec = tween(140, easing = M3StandardEasing)) },
+            popEnterTransition = {
+                fadeIn(animationSpec = tween(200, easing = M3StandardEasing)) +
+                    scaleIn(initialScale = 0.98f, animationSpec = tween(200, easing = M3StandardEasing))
+            },
+            popExitTransition = { fadeOut(animationSpec = tween(140, easing = M3StandardEasing)) },
+        ) {
+            composable(Routes.LINKS) {
+                LinksScreen(
+                    repository = container.repository,
+                    refreshSignal = refreshSignal,
+                    onRefreshHandled = onRefreshHandled,
+                    onCreate = onCreate,
+                    onEdit = onEdit,
+                    onAnalytics = onAnalytics,
+                    onSettings = onSettings,
+                )
+            }
+
+            composable(Routes.ANALYTICS) {
+                AnalyticsScreen(
+                    repository = container.repository,
+                    onSettings = onSettings,
+                    onOpenLinkAnalytics = onAnalytics,
+                )
+            }
+
+            composable(Routes.REALTIME) {
+                RealtimeScreen(
+                    repository = container.repository,
+                    onSettings = onSettings,
+                    onOpenLinkAnalytics = onAnalytics,
+                )
+            }
+
+            composable(Routes.CHECK) {
+                LinkCheckScreen(
+                    repository = container.repository,
+                    onSettings = onSettings,
+                    onEditLink = onEdit,
+                    onAnalyticsLink = onAnalytics,
+                )
+            }
+
+            composable(Routes.MIGRATE) {
+                MigrateScreen(
+                    repository = container.repository,
+                    onSettings = onSettings,
+                )
+            }
+        }
+    }
+
+    if (widthClass.isWide) {
+        Row(modifier = Modifier.fillMaxSize()) {
+            NavigationRail(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                windowInsets = NavigationRailDefaults.windowInsets
+                    .union(WindowInsets.displayCutout.only(WindowInsetsSides.Start)),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    TopLevelDestinations.forEach { destination ->
+                        val selected = backStackEntry?.destination?.hierarchy?.any {
+                            it.route == destination.route
+                        } == true
+                        NavigationRailItem(
+                            selected = selected,
+                            onClick = {
+                                if (!selected) haptics.tick()
+                                topLevelNavController.navigateTopLevel(destination.route)
+                            },
+                            icon = {
+                                Crossfade(
+                                    targetState = selected,
+                                    animationSpec = tween(150),
+                                    label = "rail-icon-${destination.route}",
+                                ) { isSelected ->
+                                    Icon(
+                                        imageVector = if (isSelected) destination.selectedIcon else destination.unselectedIcon,
+                                        contentDescription = null,
+                                    )
+                                }
+                            },
+                            label = {
+                                Text(
+                                    text = stringResource(destination.labelRes),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+            VerticalDivider(
+                modifier = Modifier.fillMaxHeight(),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+            )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start)),
+            ) {
+                tabContent(Modifier.fillMaxSize())
+            }
+        }
+    } else {
+        Scaffold(
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            bottomBar = {
+                NavigationBar {
+                    TopLevelDestinations.forEach { destination ->
+                        val selected = backStackEntry?.destination?.hierarchy?.any {
+                            it.route == destination.route
+                        } == true
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = {
+                                if (!selected) haptics.tick()
+                                topLevelNavController.navigateTopLevel(destination.route)
+                            },
+                            icon = {
+                                Crossfade(
+                                    targetState = selected,
+                                    animationSpec = tween(150),
+                                    label = "bar-icon-${destination.route}",
+                                ) { isSelected ->
+                                    Icon(
+                                        imageVector = if (isSelected) destination.selectedIcon else destination.unselectedIcon,
+                                        contentDescription = null,
+                                    )
+                                }
+                            },
+                            label = {
+                                Text(
+                                    text = stringResource(destination.labelRes),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                        )
+                    }
+                }
+            },
+        ) { innerPadding ->
+            tabContent(
+                Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .consumeWindowInsets(innerPadding),
+            )
         }
     }
 }

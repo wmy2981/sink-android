@@ -22,6 +22,8 @@ interface SinkApi {
         @Query("cursor") cursor: String? = null,
         @Query("sort") sort: String = "newest",
         @Query("tag") tag: String? = null,
+        @Query("domain") domain: String? = null,
+        @Query("owner") owner: String? = null,
         @Query("status") status: String = "active",
     ): LinkList
 
@@ -29,15 +31,25 @@ interface SinkApi {
     suspend fun searchLinks(
         @Query("q") query: String,
         @Query("limit") limit: Int = 50,
+        @Query("domain") domain: String? = null,
+        @Query("owner") owner: String? = null,
     ): List<SearchItem>
 
     @GET("api/link/tags")
     suspend fun tags(): List<TagCount>
 
+    @GET("api/link/owners")
+    suspend fun owners(): List<LinkOwner>
+
+    @POST("api/link/owner")
+    suspend fun setLinkOwner(@Body payload: SetLinkOwnerPayload): SetLinkOwnerResponse
+
     @GET("api/link/count")
     suspend fun countLinks(
         @Query("status") status: String = "active",
         @Query("tag") tag: String? = null,
+        @Query("domain") domain: String? = null,
+        @Query("owner") owner: String? = null,
         @Query("q") query: String? = null,
     ): LinkCountResponse
 
@@ -48,6 +60,7 @@ interface SinkApi {
     suspend fun statsCounters(
         @Query("id") id: String? = null,
         @Query("slug") slug: String? = null,
+        @Query("domain") domain: String? = null,
         @Query("startAt") startAt: Long? = null,
         @Query("endAt") endAt: Long? = null,
     ): LinkCountersResponse
@@ -58,6 +71,7 @@ interface SinkApi {
         @Query("clientTimezone") clientTimezone: String,
         @Query("id") id: String? = null,
         @Query("slug") slug: String? = null,
+        @Query("domain") domain: String? = null,
         @Query("startAt") startAt: Long? = null,
         @Query("endAt") endAt: Long? = null,
     ): ViewsResponse
@@ -67,6 +81,7 @@ interface SinkApi {
         @Query("clientTimezone") clientTimezone: String,
         @Query("id") id: String? = null,
         @Query("slug") slug: String? = null,
+        @Query("domain") domain: String? = null,
         @Query("startAt") startAt: Long? = null,
         @Query("endAt") endAt: Long? = null,
     ): HeatmapResponse
@@ -77,6 +92,7 @@ interface SinkApi {
         @Query("limit") limit: Int = 50,
         @Query("id") id: String? = null,
         @Query("slug") slug: String? = null,
+        @Query("domain") domain: String? = null,
         @Query("startAt") startAt: Long? = null,
         @Query("endAt") endAt: Long? = null,
     ): MetricsResponse
@@ -85,6 +101,7 @@ interface SinkApi {
     suspend fun realtimeEvents(
         @Query("limit") limit: Int = 100,
         @Query("slug") slug: String? = null,
+        @Query("domain") domain: String? = null,
         @Query("startAt") startAt: Long? = null,
         @Query("endAt") endAt: Long? = null,
     ): List<RealtimeLogEvent>
@@ -93,6 +110,7 @@ interface SinkApi {
     suspend fun realtimeLocations(
         @Query("limit") limit: Int = 50,
         @Query("slug") slug: String? = null,
+        @Query("domain") domain: String? = null,
         @Query("startAt") startAt: Long? = null,
         @Query("endAt") endAt: Long? = null,
     ): RealtimeLocationsResponse
@@ -115,6 +133,7 @@ interface SinkApi {
         @Query("startAt") startAt: Long? = null,
         @Query("endAt") endAt: Long? = null,
         @Query("slug") slug: String? = null,
+        @Query("domain") domain: String? = null,
     ): ResponseBody
 
     @POST("api/backup")
@@ -156,5 +175,6 @@ interface SinkApi {
     suspend fun uploadImage(
         @Part file: MultipartBody.Part,
         @Part("slug") slug: RequestBody,
+        @Part("kind") kind: RequestBody? = null,
     ): UploadImageResponse
 }

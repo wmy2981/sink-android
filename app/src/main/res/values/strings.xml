@@ -376,4 +376,37 @@
     <string name="migrate_d1_force_message">This scans legacy KV entries again without overwriting existing D1 rows.</string>
     <string name="migrate_d1_completed">Migration finished</string>
     <string name="migrate_d1_failed_items">%1$d items failed to migrate</string>
+
+    <!-- Sink 0.3.4 editor additions -->
+    <string name="field_domain">Domain</string>
+    <string name="field_domain_placeholder">All domains</string>
+    <string name="field_domain_hint">Optional host to restrict this short link to a specific domain.</string>
+    <string name="domain_all">All domains</string>
+    <string name="error_domain_invalid">Enter a valid host, such as go.example.com</string>
+    <string name="field_disable_og">Disable OpenGraph preview</string>
+    <string name="field_disable_og_hint">Hide social preview cards and serve a minimal noindex page to preview bots.</string>
+    <string name="field_favicon">Custom favicon</string>
+    <string name="field_favicon_placeholder">https://… or /_assets/…</string>
+    <string name="field_favicon_hint">Shown on cloaked, password, and warning pages (PNG, JPEG, WebP, or ICO, up to 1 MB).</string>
+    <string name="favicon_upload">Upload favicon</string>
+    <string name="favicon_uploading">Uploading favicon…</string>
+    <string name="error_favicon_invalid">Enter an http(s) URL or relative path up to 128 characters</string>
+    <string name="error_favicon_type">Unsupported icon format (PNG, JPEG, WebP, or ICO only)</string>
+    <string name="error_favicon_size">Favicon must be 1 MB or smaller</string>
+    <string name="action_clear_password">Clear password</string>
+    <string name="action_keep_password">Keep</string>
+    <string name="error_password_masked">Enter a new password or clear the existing one</string>
+    <string name="filter_domain">Domain</string>
+    <string name="filter_all_domains">All domains</string>
+    <string name="filter_owner">Owner</string>
+    <string name="filter_all_owners">All owners</string>
+    <string name="owner_unassigned">Unassigned</string>
+    <string name="menu_reassign_owner">Reassign owner</string>
+    <string name="dialog_owner_title">Reassign owner</string>
+    <string name="field_owner_email">Owner email</string>
+    <string name="field_owner_email_hint">Leave empty to unassign this link.</string>
+    <string name="action_unassign">Unassign</string>
+    <string name="snackbar_owner_updated">Owner updated</string>
+    <string name="dialog_delete_assets_label">Also delete uploaded R2 images</string>
+    <string name="metric_domain">Domain</string>
 </resources>

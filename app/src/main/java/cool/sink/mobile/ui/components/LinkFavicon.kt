@@ -4,9 +4,12 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -28,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import cool.sink.mobile.ui.LocalSettings
 import cool.sink.mobile.util.faviconUrlForHost
 import cool.sink.mobile.util.hostOfLink
+import cool.sink.mobile.util.resolveAssetUrl
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
@@ -153,18 +157,32 @@ fun clearFaviconCache() {
 }
 
 /**
- * Circular site icon for a link, matching the web dashboard's unavatar fallback chain.
- * The local bolt is shown while loading and when the icon cannot be fetched.
+ * Circular site icon for a link, preferring any per-link custom favicon and falling back
+ * to `favicon.domain.pizza` (matching the upstream Sink v0.3.2+ web dashboard).
+ * The local bolt is shown while loading and smoothly crossfades when the icon loads.
  */
 @Composable
 fun LinkFavicon(
     url: String,
     modifier: Modifier = Modifier,
     size: Dp = 36.dp,
+    customFavicon: String? = null,
 ) {
-    val showFavicons = LocalSettings.current.showFavicons
-    val host = remember(url, showFavicons) { if (showFavicons) hostOfLink(url) else null }
-    val faviconUrl = remember(host) { host?.let(::faviconUrlForHost) }
+    val settings = LocalSettings.current
+    val showFavicons = settings.showFavicons
+    val baseUrl = settings.baseUrl
+    val faviconUrl = remember(url, customFavicon, showFavicons, baseUrl) {
+        if (!showFavicons) {
+            null
+        } else {
+            val custom = customFavicon?.trim()?.takeIf { it.isNotEmpty() }
+            if (custom != null) {
+                resolveAssetUrl(baseUrl, custom)
+            } else {
+                hostOfLink(url)?.let(::faviconUrlForHost)
+            }
+        }
+    }
     val bitmap by produceState<ImageBitmap?>(
         initialValue = faviconUrl?.let { FaviconLoader.cached(it) },
         key1 = faviconUrl,
@@ -172,31 +190,37 @@ fun LinkFavicon(
         value = if (faviconUrl == null) null else FaviconLoader.load(faviconUrl)
     }
 
-    val current = bitmap
-    if (current == null) {
-        Box(
-            modifier = modifier
-                .size(size)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.onSurface),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Bolt,
+    Crossfade(
+        targetState = bitmap,
+        animationSpec = tween(220),
+        modifier = modifier.size(size),
+        label = "link-favicon",
+    ) { current ->
+        if (current == null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.secondaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Bolt,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.size(size * 0.55f),
+                )
+            }
+        } else {
+            Image(
+                bitmap = current,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.surface,
-                modifier = Modifier.size(size * 0.55f),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                contentScale = ContentScale.Crop,
             )
         }
-    } else {
-        Image(
-            bitmap = current,
-            contentDescription = null,
-            modifier = modifier
-                .size(size)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-            contentScale = ContentScale.Crop,
-        )
     }
 }

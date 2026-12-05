@@ -5,6 +5,12 @@ import android.graphics.Color as AndroidColor
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -12,6 +18,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,26 +32,44 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldColors
+import androidx.compose.material3.TopAppBarColors
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,10 +84,154 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cool.sink.mobile.R
+import cool.sink.mobile.ui.rememberAppHaptics
 import cool.sink.mobile.util.generateQrCode
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/**
+ * Seamless, borderless TopAppBar colors that blend into the surface and immersive status bar
+ * without a harsh scrolled color band.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun sinkTopAppBarColors(): TopAppBarColors = TopAppBarDefaults.topAppBarColors(
+    containerColor = Color.Transparent,
+    scrolledContainerColor = MaterialTheme.colorScheme.surface,
+)
+
+/**
+ * High-contrast Material 3 Switch with crisp checkmark/close thumb icons that remain clearly
+ * legible in both light and dark themes (including dynamic color).
+ */
+@Composable
+fun SinkSwitch(
+    checked: Boolean,
+    onCheckedChange: ((Boolean) -> Unit)?,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    Switch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        modifier = modifier,
+        enabled = enabled,
+        colors = SwitchDefaults.colors(
+            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+            checkedTrackColor = MaterialTheme.colorScheme.primary,
+            checkedIconColor = MaterialTheme.colorScheme.primary,
+            uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+            uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            uncheckedIconColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        ),
+        thumbContent = {
+            Icon(
+                imageVector = if (checked) Icons.Rounded.Check else Icons.Rounded.Close,
+                contentDescription = null,
+                modifier = Modifier.size(SwitchDefaults.IconSize),
+            )
+        },
+    )
+}
+
+/**
+ * Pull-to-refresh container using Material 3's native IndicatorBox paired with
+ * CircularWavyProgressIndicator and Android-native threshold/release haptics.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun SinkPullToRefreshBox(
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val state = rememberPullToRefreshState()
+    val haptics = rememberAppHaptics()
+    val refreshingState by rememberUpdatedState(isRefreshing)
+    LaunchedEffect(state) {
+        snapshotFlow { state.distanceFraction >= 1f }
+            .distinctUntilChanged()
+            .drop(1)
+            .collect { reachedThreshold ->
+                if (!refreshingState) {
+                    if (reachedThreshold) {
+                        haptics.thresholdActivate()
+                    } else {
+                        haptics.thresholdDeactivate()
+                    }
+                }
+            }
+    }
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = {
+            haptics.confirm()
+            onRefresh()
+        },
+        modifier = modifier,
+        state = state,
+        indicator = {
+            PullToRefreshDefaults.IndicatorBox(
+                state = state,
+                isRefreshing = isRefreshing,
+                modifier = Modifier.align(Alignment.TopCenter),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ) {
+                Crossfade(
+                    targetState = isRefreshing,
+                    animationSpec = tween(160),
+                    label = "pull-refresh-wavy",
+                ) { refreshing ->
+                    if (refreshing) {
+                        CircularWavyProgressIndicator(
+                            modifier = Modifier.size(28.dp),
+                        )
+                    } else {
+                        CircularWavyProgressIndicator(
+                            progress = { state.distanceFraction.coerceIn(0f, 1f) },
+                            modifier = Modifier.size(28.dp),
+                        )
+                    }
+                }
+            }
+        },
+        content = content,
+    )
+}
+
+/**
+ * Standard Material 3 Expressive CircularWavyProgressIndicator (optionally inside a clean circular
+ * tonal container for prominent full-screen loading states).
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun SinkLoadingIndicator(
+    modifier: Modifier = Modifier,
+    contained: Boolean = false,
+) {
+    if (contained) {
+        Surface(
+            modifier = modifier,
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 2.dp,
+            shadowElevation = 2.dp,
+        ) {
+            Box(
+                modifier = Modifier.padding(12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularWavyProgressIndicator(modifier = Modifier.size(36.dp))
+            }
+        }
+    } else {
+        CircularWavyProgressIndicator(modifier = modifier)
+    }
+}
 
 /**
  * Outlined text field colors that keep placeholders visibly lighter than typed text, so a hint
@@ -88,18 +257,20 @@ fun sinkTextFieldColors(
 
 @Composable
 fun SinkLogo(size: Dp = 56.dp, modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .size(size)
-            .background(MaterialTheme.colorScheme.primary, CircleShape),
-        contentAlignment = Alignment.Center,
+    Surface(
+        modifier = modifier.size(size),
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+        tonalElevation = 2.dp,
     ) {
-        Icon(
-            imageVector = Icons.Rounded.Bolt,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onPrimary,
-            modifier = Modifier.size(size * 0.48f),
-        )
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = Icons.Rounded.Bolt,
+                contentDescription = null,
+                modifier = Modifier.size(size * 0.48f),
+            )
+        }
     }
 }
 
@@ -112,24 +283,26 @@ fun EmptyState(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
 ) {
+    val haptics = rememberAppHaptics()
     Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 32.dp, vertical = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(
-            modifier = Modifier
-                .size(72.dp)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
-            contentAlignment = Alignment.Center,
+        Surface(
+            modifier = Modifier.size(72.dp),
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(32.dp),
-            )
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(32.dp),
+                )
+            }
         }
         Spacer(Modifier.height(20.dp))
         Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
@@ -142,7 +315,14 @@ fun EmptyState(
         )
         if (actionLabel != null && onAction != null) {
             Spacer(Modifier.height(20.dp))
-            Button(onClick = onAction) { Text(actionLabel) }
+            FilledTonalButton(
+                onClick = {
+                    haptics.tap()
+                    onAction()
+                },
+            ) {
+                Text(actionLabel)
+            }
         }
     }
 }
@@ -194,20 +374,45 @@ fun ConfirmDialog(
     title: String,
     message: String,
     confirmLabel: String = stringResource(R.string.action_delete),
+    icon: ImageVector = Icons.Rounded.WarningAmber,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val haptics = rememberAppHaptics()
     AlertDialog(
         onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error,
+            )
+        },
         title = { Text(title) },
         text = { Text(message) },
         confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(confirmLabel, color = MaterialTheme.colorScheme.error)
+            Button(
+                onClick = {
+                    haptics.reject()
+                    onConfirm()
+                },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                ),
+            ) {
+                Text(confirmLabel)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            TextButton(
+                onClick = {
+                    haptics.tap()
+                    onDismiss()
+                },
+            ) {
+                Text(stringResource(R.string.action_cancel))
+            }
         },
     )
 }
@@ -224,6 +429,7 @@ private val qrColorPresets = listOf(
 @Composable
 fun QrCodeDialog(text: String, onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val haptics = rememberAppHaptics()
     val scope = rememberCoroutineScope()
     var selectedColor by remember { mutableIntStateOf(AndroidColor.BLACK) }
     val bitmap = remember(text, selectedColor) {
@@ -246,6 +452,7 @@ fun QrCodeDialog(text: String, onDismiss: () -> Unit) {
                     } == true
                 }.getOrDefault(false)
             }
+            if (saved) haptics.confirm() else haptics.reject()
             val messageRes = if (saved) R.string.qr_code_saved else R.string.qr_code_save_failed
             Toast.makeText(context, context.getString(messageRes), Toast.LENGTH_SHORT).show()
         }
@@ -253,6 +460,13 @@ fun QrCodeDialog(text: String, onDismiss: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                imageVector = Icons.Rounded.QrCode2,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+            )
+        },
         title = { Text(stringResource(R.string.qr_code_title)) },
         text = {
             Column(
@@ -261,8 +475,9 @@ fun QrCodeDialog(text: String, onDismiss: () -> Unit) {
             ) {
                 if (bitmap != null) {
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = MaterialTheme.shapes.large,
                         color = Color.White,
+                        tonalElevation = 1.dp,
                         modifier = Modifier.padding(4.dp),
                     ) {
                         Image(
@@ -273,7 +488,7 @@ fun QrCodeDialog(text: String, onDismiss: () -> Unit) {
                                 .padding(10.dp),
                         )
                     }
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(14.dp))
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -281,21 +496,31 @@ fun QrCodeDialog(text: String, onDismiss: () -> Unit) {
                         qrColorPresets.forEach { preset ->
                             val argb = preset.toArgb()
                             val isSelected = selectedColor == argb
+                            val borderWidth by animateDpAsState(
+                                targetValue = if (isSelected) 2.5.dp else 1.dp,
+                                animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                                label = "qr-swatch-border",
+                            )
+                            val borderColor by animateColorAsState(
+                                targetValue = if (isSelected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant
+                                },
+                                label = "qr-swatch-color",
+                            )
                             Box(
                                 modifier = Modifier
-                                    .size(28.dp)
+                                    .size(30.dp)
                                     .clip(CircleShape)
                                     .background(preset)
-                                    .border(
-                                        width = if (isSelected) 2.5.dp else 1.dp,
-                                        color = if (isSelected) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.outlineVariant
-                                        },
-                                        shape = CircleShape,
-                                    )
-                                    .clickable { selectedColor = argb },
+                                    .border(borderWidth, borderColor, CircleShape)
+                                    .clickable {
+                                        if (!isSelected) {
+                                            haptics.tick()
+                                            selectedColor = argb
+                                        }
+                                    },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (isSelected) {
@@ -323,7 +548,12 @@ fun QrCodeDialog(text: String, onDismiss: () -> Unit) {
         },
         dismissButton = if (bitmap != null) {
             {
-                OutlinedButton(onClick = { saveLauncher.launch("qr_$slugPart.png") }) {
+                OutlinedButton(
+                    onClick = {
+                        haptics.tap()
+                        saveLauncher.launch("qr_$slugPart.png")
+                    },
+                ) {
                     Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.qr_code_save))
@@ -333,7 +563,14 @@ fun QrCodeDialog(text: String, onDismiss: () -> Unit) {
             null
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
+            TextButton(
+                onClick = {
+                    haptics.tap()
+                    onDismiss()
+                },
+            ) {
+                Text(stringResource(R.string.action_close))
+            }
         },
     )
 }
@@ -344,6 +581,7 @@ fun ErrorBannerCard(
     onRetry: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val haptics = rememberAppHaptics()
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
@@ -370,7 +608,12 @@ fun ErrorBannerCard(
                 modifier = Modifier.weight(1f),
             )
             if (onRetry != null) {
-                TextButton(onClick = onRetry) {
+                TextButton(
+                    onClick = {
+                        haptics.tap()
+                        onRetry()
+                    },
+                ) {
                     Text(
                         text = stringResource(R.string.action_retry),
                         color = MaterialTheme.colorScheme.onErrorContainer,

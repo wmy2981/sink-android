@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -35,17 +36,19 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
@@ -80,14 +83,19 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import cool.sink.mobile.R
 import cool.sink.mobile.data.SinkRepository
 import cool.sink.mobile.ui.asString
+import cool.sink.mobile.ui.rememberAppHaptics
 import cool.sink.mobile.ui.components.ConfirmDialog
 import cool.sink.mobile.ui.components.CountryPickerDialog
 import cool.sink.mobile.ui.components.EditorSection
 import cool.sink.mobile.ui.components.EmptyState
 import cool.sink.mobile.ui.components.RemoteImage
+import cool.sink.mobile.ui.components.SinkLoadingIndicator
 import cool.sink.mobile.ui.components.SwitchRow
+import cool.sink.mobile.ui.components.sinkTopAppBarColors
 import cool.sink.mobile.ui.components.countryLabel
 import cool.sink.mobile.ui.components.sinkTextFieldColors
+import cool.sink.mobile.ui.layout.CenteredScrollableColumn
+import cool.sink.mobile.ui.layout.LocalAppWidthClass
 import cool.sink.mobile.ui.vm.LinkEditViewModel
 import cool.sink.mobile.util.applyUtmValues
 import cool.sink.mobile.util.datePickerMillis
@@ -101,7 +109,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LinkEditScreen(
     repository: SinkRepository,
@@ -112,6 +120,7 @@ fun LinkEditScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val haptics = rememberAppHaptics()
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
@@ -143,8 +152,11 @@ fun LinkEditScreen(
         if (!state.loading) {
             // Open the sections that already hold values, like the web editor does.
             linkSettingsExpanded = state.hasStoredPassword || state.cloaking ||
-                state.redirectWithQuery || state.proxy || state.unsafe
-            socialExpanded = state.title.isNotBlank() || state.description.isNotBlank() || state.image.isNotBlank()
+                state.redirectWithQuery != state.defaultRedirectWithQuery ||
+                state.disableOg != state.defaultDisableOg ||
+                state.proxy || state.unsafe
+            socialExpanded = state.title.isNotBlank() || state.description.isNotBlank() ||
+                state.image.isNotBlank() || state.favicon.isNotBlank()
             deviceExpanded = state.google.isNotBlank() || state.apple.isNotBlank()
             geoExpanded = state.geo.isNotEmpty()
         }
@@ -154,6 +166,9 @@ fun LinkEditScreen(
     }
     LaunchedEffect(state.geoError) {
         if (state.geoError != null) geoExpanded = true
+    }
+    LaunchedEffect(state.faviconError) {
+        if (state.faviconError != null) socialExpanded = true
     }
     LaunchedEffect(state.transientError) {
         state.transientError?.let { error ->
@@ -189,6 +204,27 @@ fun LinkEditScreen(
         }
     }
 
+    val faviconPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                val bytes = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.use { stream -> readAtMost(stream) }
+                    }.getOrNull()
+                }
+                if (bytes == null || bytes.isEmpty()) {
+                    viewModel.reportImageReadFailed()
+                } else {
+                    val mimeType = context.contentResolver.getType(uri)
+                        ?.let { if (it == "image/jpg") "image/jpeg" else it }
+                    viewModel.uploadFavicon(bytes, mimeType)
+                }
+            }
+        }
+    }
+
     fun submitTag() {
         if (tagInput.isNotBlank()) {
             viewModel.addTag(tagInput)
@@ -199,6 +235,7 @@ fun LinkEditScreen(
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = sinkTopAppBarColors(),
                 title = { Text(if (state.isEdit) stringResource(R.string.edit_title) else stringResource(R.string.create_title)) },
                 navigationIcon = {
                     IconButton(onClick = ::requestBack) {
@@ -207,14 +244,13 @@ fun LinkEditScreen(
                 },
                 actions = {
                     if (state.saving) {
-                        CircularProgressIndicator(
+                        SinkLoadingIndicator(
                             modifier = Modifier
                                 .padding(end = 16.dp)
-                                .size(22.dp),
-                            strokeWidth = 2.dp,
+                                .size(26.dp),
                         )
                     } else {
-                        TextButton(onClick = viewModel::save, enabled = !state.loading) {
+                        TextButton(onClick = { haptics.confirm(); viewModel.save() }, enabled = !state.loading) {
                             Text(stringResource(R.string.action_save), style = MaterialTheme.typography.titleSmall)
                         }
                     }
@@ -224,12 +260,14 @@ fun LinkEditScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
         when {
-            state.loading -> EmptyState(
-                icon = Icons.Rounded.Link,
-                title = stringResource(R.string.edit_loading_title),
-                subtitle = stringResource(R.string.edit_loading_subtitle),
-                modifier = Modifier.padding(innerPadding),
-            )
+            state.loading -> Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                contentAlignment = Alignment.Center,
+            ) {
+                SinkLoadingIndicator(contained = true)
+            }
 
             state.loadFailed -> EmptyState(
                 icon = Icons.Rounded.ErrorOutline,
@@ -240,14 +278,16 @@ fun LinkEditScreen(
                 onAction = onBack,
             )
 
-            else -> Column(
+            else -> CenteredScrollableColumn(
+                maxWidth = 760.dp,
                 modifier = Modifier
-                    .fillMaxSize()
                     .padding(innerPadding)
                     .consumeWindowInsets(innerPadding)
-                    .imePadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                    .imePadding(),
+                contentPadding = PaddingValues(
+                    horizontal = LocalAppWidthClass.current.horizontalPadding,
+                    vertical = 8.dp,
+                ),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 OutlinedTextField(
@@ -297,21 +337,18 @@ fun LinkEditScreen(
                     } else {
                         {
                             Row {
-                                IconButton(onClick = viewModel::generateRandomSlug) {
+                                IconButton(onClick = { haptics.tick(); viewModel.generateRandomSlug() }) {
                                     Icon(
                                         Icons.Rounded.Shuffle,
                                         contentDescription = stringResource(R.string.action_random_slug),
                                     )
                                 }
                                 IconButton(
-                                    onClick = viewModel::generateSlugWithAi,
+                                    onClick = { haptics.confirm(); viewModel.generateSlugWithAi() },
                                     enabled = !state.generatingSlug,
                                 ) {
                                     if (state.generatingSlug) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(18.dp),
-                                            strokeWidth = 2.dp,
-                                        )
+                                        SinkLoadingIndicator(modifier = Modifier.size(22.dp))
                                     } else {
                                         Icon(
                                             Icons.Rounded.AutoAwesome,
@@ -323,6 +360,58 @@ fun LinkEditScreen(
                         }
                     },
                 )
+
+
+                if (state.configuredDomains.isNotEmpty() || state.domain.isNotBlank()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = state.domain,
+                            onValueChange = viewModel::onDomainChange,
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text(stringResource(R.string.field_domain)) },
+                            placeholder = { Text(stringResource(R.string.field_domain_placeholder)) },
+                            singleLine = true,
+                            isError = state.domainError != null,
+                            supportingText = {
+                                Text(state.domainError?.asString() ?: stringResource(R.string.field_domain_hint))
+                            },
+                            shape = MaterialTheme.shapes.large,
+                            leadingIcon = { Icon(Icons.Rounded.Language, contentDescription = null) },
+                            trailingIcon = if (state.domain.isNotEmpty()) {
+                                {
+                                    IconButton(onClick = { viewModel.onDomainChange("") }) {
+                                        Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_clear))
+                                    }
+                                }
+                            } else {
+                                null
+                            },
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Uri,
+                                imeAction = ImeAction.Next,
+                            ),
+                        )
+                        if (state.configuredDomains.isNotEmpty()) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                FilterChip(
+                                    selected = state.domain.isBlank(),
+                                    onClick = { viewModel.onDomainChange("") },
+                                    label = { Text(stringResource(R.string.domain_all)) },
+                                )
+                                state.configuredDomains.forEach { domain ->
+                                    FilterChip(
+                                        selected = state.domain.equals(domain, ignoreCase = true),
+                                        onClick = { haptics.tick(); viewModel.onDomainChange(domain) },
+                                        label = { Text(domain) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
 
                 OutlinedCard(
                     onClick = { showDatePicker = true },
@@ -377,7 +466,7 @@ fun LinkEditScreen(
                             state.tags.forEach { tag ->
                                 InputChip(
                                     selected = true,
-                                    onClick = { viewModel.removeTag(tag) },
+                                    onClick = { haptics.tick(); viewModel.removeTag(tag) },
                                     label = { Text(tag) },
                                     trailingIcon = {
                                         Icon(
@@ -422,7 +511,7 @@ fun LinkEditScreen(
                             suggestions.forEach { tag ->
                                 FilterChip(
                                     selected = false,
-                                    onClick = { viewModel.toggleTag(tag) },
+                                    onClick = { haptics.tick(); viewModel.toggleTag(tag) },
                                     label = { Text(tag) },
                                 )
                             }
@@ -441,6 +530,12 @@ fun LinkEditScreen(
                         description = stringResource(R.string.field_redirect_with_query_hint),
                         checked = state.redirectWithQuery,
                         onCheckedChange = viewModel::onRedirectWithQueryChange,
+                    )
+                    SwitchRow(
+                        title = stringResource(R.string.field_disable_og),
+                        description = stringResource(R.string.field_disable_og_hint),
+                        checked = state.disableOg,
+                        onCheckedChange = viewModel::onDisableOgChange,
                     )
                     SwitchRow(
                         title = stringResource(R.string.field_cloaking),
@@ -465,6 +560,11 @@ fun LinkEditScreen(
                         onValueChange = viewModel::onPasswordChange,
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text(stringResource(R.string.field_password)) },
+                        placeholder = if (state.hasStoredPassword && state.passwordInput == null && state.storedPasswordPlaceholder.isNotEmpty()) {
+                            { Text(state.storedPasswordPlaceholder) }
+                        } else {
+                            null
+                        },
                         singleLine = true,
                         shape = MaterialTheme.shapes.large,
                         visualTransformation = PasswordVisualTransformation(),
@@ -484,9 +584,16 @@ fun LinkEditScreen(
                             )
                         },
                         trailingIcon = {
-                            if (state.hasStoredPassword && state.passwordInput == null) {
-                                TextButton(onClick = viewModel::clearPassword) {
-                                    Text(stringResource(R.string.action_clear))
+                            when {
+                                state.hasStoredPassword && state.passwordInput == null -> {
+                                    TextButton(onClick = { haptics.reject(); viewModel.clearPassword() }) {
+                                        Text(stringResource(R.string.action_clear_password))
+                                    }
+                                }
+                                state.hasStoredPassword && state.passwordInput == "" -> {
+                                    TextButton(onClick = viewModel::keepStoredPassword) {
+                                        Text(stringResource(R.string.action_keep_password))
+                                    }
                                 }
                             }
                         },
@@ -509,14 +616,11 @@ fun LinkEditScreen(
                         supportingText = { Text(stringResource(R.string.field_title_hint)) },
                         trailingIcon = {
                             IconButton(
-                                onClick = viewModel::generateSocialPreviewWithAi,
+                                onClick = { haptics.confirm(); viewModel.generateSocialPreviewWithAi() },
                                 enabled = !state.generatingOg,
                             ) {
                                 if (state.generatingOg) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(18.dp),
-                                        strokeWidth = 2.dp,
-                                    )
+                                    SinkLoadingIndicator(modifier = Modifier.size(22.dp))
                                 } else {
                                     Icon(
                                         Icons.Rounded.AutoAwesome,
@@ -550,7 +654,7 @@ fun LinkEditScreen(
                                 contentDescription = stringResource(R.string.field_image),
                             )
                             if (state.uploadingImage) {
-                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter))
+                                LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter))
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -587,7 +691,7 @@ fun LinkEditScreen(
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 if (state.uploadingImage) {
-                                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                                    SinkLoadingIndicator(modifier = Modifier.size(32.dp))
                                 } else {
                                     Icon(Icons.Rounded.AddPhotoAlternate, contentDescription = null)
                                 }
@@ -607,6 +711,65 @@ fun LinkEditScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(stringResource(R.string.field_favicon), style = MaterialTheme.typography.titleSmall)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        if (state.faviconPreviewUrl != null) {
+                            RemoteImage(
+                                url = state.faviconPreviewUrl.orEmpty(),
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(MaterialTheme.shapes.small),
+                                contentDescription = stringResource(R.string.field_favicon),
+                            )
+                        }
+                        OutlinedTextField(
+                            value = state.favicon,
+                            onValueChange = viewModel::onFaviconChange,
+                            modifier = Modifier.weight(1f),
+                            placeholder = { Text(stringResource(R.string.field_favicon_placeholder)) },
+                            singleLine = true,
+                            isError = state.faviconError != null,
+                            supportingText = {
+                                Text(state.faviconError?.asString() ?: stringResource(R.string.field_favicon_hint))
+                            },
+                            shape = MaterialTheme.shapes.large,
+                            trailingIcon = if (state.favicon.isNotEmpty()) {
+                                {
+                                    IconButton(onClick = viewModel::clearFavicon) {
+                                        Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_clear))
+                                    }
+                                }
+                            } else {
+                                null
+                            },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+                        )
+                    }
+                    val canUploadFavicon = state.slug.isNotBlank() && !state.uploadingFavicon
+                    OutlinedButton(
+                        onClick = {
+                            faviconPicker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                            )
+                        },
+                        enabled = canUploadFavicon,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        if (state.uploadingFavicon) {
+                            SinkLoadingIndicator(modifier = Modifier.size(22.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.favicon_uploading))
+                        } else {
+                            Icon(Icons.Rounded.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.favicon_upload))
                         }
                     }
                 }

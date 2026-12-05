@@ -36,7 +36,6 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -50,7 +49,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -77,9 +75,15 @@ import cool.sink.mobile.data.RealtimeLocation
 import cool.sink.mobile.data.RealtimeLogEvent
 import cool.sink.mobile.data.SinkRepository
 import cool.sink.mobile.ui.LocalSettings
+import cool.sink.mobile.ui.rememberAppHaptics
 import cool.sink.mobile.ui.asString
+import cool.sink.mobile.ui.layout.CenteredContentBox
+import cool.sink.mobile.ui.layout.LocalAppWidthClass
 import cool.sink.mobile.ui.components.CountersRow
 import cool.sink.mobile.ui.components.ErrorBannerCard
+import cool.sink.mobile.ui.components.SinkLoadingIndicator
+import cool.sink.mobile.ui.components.SinkPullToRefreshBox
+import cool.sink.mobile.ui.components.sinkTopAppBarColors
 import cool.sink.mobile.ui.components.SlugFilterRow
 import cool.sink.mobile.ui.components.TrendChartCard
 import cool.sink.mobile.ui.components.countryFlag
@@ -100,6 +104,9 @@ fun RealtimeScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val refreshSeconds = LocalSettings.current.realtimeRefreshSeconds.coerceIn(5, 60)
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
+    val widthClass = LocalAppWidthClass.current
+    val haptics = rememberAppHaptics()
+    val horizontalPadding = widthClass.horizontalPadding
 
     LaunchedEffect(lifecycleOwner, state.paused, refreshSeconds) {
         if (state.paused) return@LaunchedEffect
@@ -120,37 +127,39 @@ fun RealtimeScreen(
                         if (state.paused) R.string.realtime_resume else R.string.realtime_pause,
                     )
                     if (state.paused) {
-                        FilledTonalIconButton(onClick = viewModel::togglePaused) {
+                        FilledTonalIconButton(onClick = { haptics.tick(); viewModel.togglePaused() }) {
                             Icon(Icons.Rounded.PlayArrow, contentDescription = pauseDesc)
                         }
                     } else {
-                        IconButton(onClick = viewModel::togglePaused) {
+                        IconButton(onClick = { haptics.tick(); viewModel.togglePaused() }) {
                             Icon(Icons.Rounded.Pause, contentDescription = pauseDesc)
                         }
                     }
-                    IconButton(onClick = { viewModel.refresh() }) {
+                    IconButton(onClick = { haptics.tap(); viewModel.refresh() }) {
                         Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.action_retry))
                     }
                     IconButton(onClick = onSettings) {
                         Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.cd_settings))
                     }
                 },
+                colors = sinkTopAppBarColors(),
                 scrollBehavior = scrollBehavior,
             )
         },
     ) { innerPadding ->
-        PullToRefreshBox(
+        SinkPullToRefreshBox(
             isRefreshing = state.refreshing,
             onRefresh = { viewModel.refresh(fromPull = true) },
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
+            CenteredContentBox(maxWidth = 1200.dp) {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .nestedScroll(scrollBehavior.nestedScrollConnection),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
+                contentPadding = PaddingValues(start = horizontalPadding, end = horizontalPadding, top = 6.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 item(key = "controls") {
@@ -165,10 +174,22 @@ fun RealtimeScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            RealtimeWindowChip(
-                                selected = state.window,
-                                onSelect = viewModel::selectWindow,
-                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RealtimeWindowChip(
+                                    selected = state.window,
+                                    onSelect = viewModel::selectWindow,
+                                )
+                                if (state.configuredDomains.isNotEmpty() || state.selectedDomain != null) {
+                                    DomainFilterChip(
+                                        domains = state.configuredDomains,
+                                        selectedDomain = state.selectedDomain,
+                                        onSelect = viewModel::onSelectedDomainChange,
+                                    )
+                                }
+                            }
                             RealtimeStatusBadge(
                                 paused = state.paused,
                                 hasError = state.hasAnyError,
@@ -187,22 +208,48 @@ fun RealtimeScreen(
                     )
                 }
 
-                item(key = "chart") {
-                    TrendChartCard(
-                        views = state.views,
-                        startAt = state.startAt,
-                        endAt = state.endAt,
-                        loading = state.loading,
-                        errorText = state.chartError?.asString(),
-                        onRetry = { viewModel.refresh() },
-                        showVisitors = false,
-                        barMode = true,
-                    )
-                }
+                if (widthClass.isWide && state.locations.isNotEmpty()) {
+                    item(key = "chart-and-locations") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            Box(modifier = Modifier.weight(1.5f)) {
+                                TrendChartCard(
+                                    views = state.views,
+                                    startAt = state.startAt,
+                                    endAt = state.endAt,
+                                    loading = state.loading,
+                                    errorText = state.chartError?.asString(),
+                                    onRetry = { viewModel.refresh() },
+                                    showVisitors = false,
+                                    barMode = true,
+                                )
+                            }
+                            Box(modifier = Modifier.weight(1f)) {
+                                RealtimeLocationsCard(locations = state.locations)
+                            }
+                        }
+                    }
+                } else {
+                    item(key = "chart") {
+                        TrendChartCard(
+                            views = state.views,
+                            startAt = state.startAt,
+                            endAt = state.endAt,
+                            loading = state.loading,
+                            errorText = state.chartError?.asString(),
+                            onRetry = { viewModel.refresh() },
+                            showVisitors = false,
+                            barMode = true,
+                        )
+                    }
 
-                if (state.locations.isNotEmpty()) {
-                    item(key = "locations") {
-                        RealtimeLocationsCard(locations = state.locations)
+                    if (state.locations.isNotEmpty()) {
+                        item(key = "locations") {
+                            RealtimeLocationsCard(locations = state.locations)
+                        }
                     }
                 }
 
@@ -223,7 +270,7 @@ fun RealtimeScreen(
                                     .padding(vertical = 32.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                                SinkLoadingIndicator(modifier = Modifier.size(36.dp))
                             }
                         }
                     }
@@ -278,7 +325,35 @@ fun RealtimeScreen(
                         }
                     }
 
-                    else -> {
+                    else -> if (widthClass.isWide) {
+                        val rows = state.events.chunked(2)
+                        items(
+                            items = rows,
+                            key = { row ->
+                                row.joinToString("|") { it.id.ifBlank { "${it.slug}:${it.timestamp}:${it.city}" } }
+                            },
+                            contentType = { "realtime-event-row" },
+                        ) { row ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                row.forEach { event ->
+                                    Box(modifier = Modifier.weight(1f)) {
+                                        RealtimeEventCard(
+                                            event = event,
+                                            onClickSlug = {
+                                                if (event.slug.isNotBlank()) onOpenLinkAnalytics(event.slug)
+                                            },
+                                        )
+                                    }
+                                }
+                                if (row.size == 1) {
+                                    Spacer(Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    } else {
                         items(
                             items = state.events,
                             key = { it.id.ifBlank { "${it.slug}:${it.timestamp}:${it.city}" } },
@@ -293,6 +368,7 @@ fun RealtimeScreen(
                         }
                     }
                 }
+            }
             }
         }
     }
@@ -432,10 +508,12 @@ private fun RealtimeEventCard(
     onClickSlug: () -> Unit,
 ) {
     val flag = remember(event.country) {
-        event.country?.takeIf { it.isNotBlank() }?.let { countryFlag(it) } ?: "🌐"
+        event.country?.takeIf { it.length == 2 && it.all(Char::isLetter) }?.let { countryFlag(it) }
     }
+    val haptics = rememberAppHaptics()
     val details = remember(event) {
         listOfNotNull(
+            event.domain?.takeIf { it.isNotBlank() },
             event.os?.takeIf { it.isNotBlank() },
             event.browser?.takeIf { it.isNotBlank() },
             event.city?.takeIf { it.isNotBlank() },
@@ -455,9 +533,12 @@ private fun RealtimeEventCard(
     }
 
     Card(
-        onClick = onClickSlug,
+        onClick = {
+            haptics.tap()
+            onClickSlug()
+        },
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        shape = RoundedCornerShape(18.dp),
+        shape = MaterialTheme.shapes.large,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -465,7 +546,24 @@ private fun RealtimeEventCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(text = flag, style = MaterialTheme.typography.headlineSmall)
+            if (flag != null) {
+                Text(text = flag, style = MaterialTheme.typography.headlineSmall)
+            } else {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.size(34.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.Public,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+            }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
