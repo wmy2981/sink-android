@@ -83,6 +83,7 @@ import cool.sink.mobile.ui.components.ErrorBannerCard
 import cool.sink.mobile.ui.components.SlugFilterRow
 import cool.sink.mobile.ui.components.TrendChartCard
 import cool.sink.mobile.ui.components.countryFlag
+import cool.sink.mobile.ui.layout.LocalAppWidthClass
 import cool.sink.mobile.ui.vm.RealtimeViewModel
 import cool.sink.mobile.util.RealtimeWindow
 import cool.sink.mobile.util.formatCompactNumber
@@ -100,6 +101,8 @@ fun RealtimeScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val refreshSeconds = LocalSettings.current.realtimeRefreshSeconds.coerceIn(5, 60)
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
+    val widthClass = LocalAppWidthClass.current
+    val horizontalPadding = widthClass.horizontalPadding
 
     LaunchedEffect(lifecycleOwner, state.paused, refreshSeconds) {
         if (state.paused) return@LaunchedEffect
@@ -150,7 +153,7 @@ fun RealtimeScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .nestedScroll(scrollBehavior.nestedScrollConnection),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
+                contentPadding = PaddingValues(start = horizontalPadding, end = horizontalPadding, top = 6.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 item(key = "controls") {
@@ -199,22 +202,48 @@ fun RealtimeScreen(
                     )
                 }
 
-                item(key = "chart") {
-                    TrendChartCard(
-                        views = state.views,
-                        startAt = state.startAt,
-                        endAt = state.endAt,
-                        loading = state.loading,
-                        errorText = state.chartError?.asString(),
-                        onRetry = { viewModel.refresh() },
-                        showVisitors = false,
-                        barMode = true,
-                    )
-                }
+                if (widthClass.isWide && state.locations.isNotEmpty()) {
+                    item(key = "chart-and-locations") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            Box(modifier = Modifier.weight(1.5f)) {
+                                TrendChartCard(
+                                    views = state.views,
+                                    startAt = state.startAt,
+                                    endAt = state.endAt,
+                                    loading = state.loading,
+                                    errorText = state.chartError?.asString(),
+                                    onRetry = { viewModel.refresh() },
+                                    showVisitors = false,
+                                    barMode = true,
+                                )
+                            }
+                            Box(modifier = Modifier.weight(1f)) {
+                                RealtimeLocationsCard(locations = state.locations)
+                            }
+                        }
+                    }
+                } else {
+                    item(key = "chart") {
+                        TrendChartCard(
+                            views = state.views,
+                            startAt = state.startAt,
+                            endAt = state.endAt,
+                            loading = state.loading,
+                            errorText = state.chartError?.asString(),
+                            onRetry = { viewModel.refresh() },
+                            showVisitors = false,
+                            barMode = true,
+                        )
+                    }
 
-                if (state.locations.isNotEmpty()) {
-                    item(key = "locations") {
-                        RealtimeLocationsCard(locations = state.locations)
+                    if (state.locations.isNotEmpty()) {
+                        item(key = "locations") {
+                            RealtimeLocationsCard(locations = state.locations)
+                        }
                     }
                 }
 
@@ -290,7 +319,35 @@ fun RealtimeScreen(
                         }
                     }
 
-                    else -> {
+                    else -> if (widthClass.isWide) {
+                        val rows = state.events.chunked(2)
+                        items(
+                            items = rows,
+                            key = { row ->
+                                row.joinToString("|") { it.id.ifBlank { "${it.slug}:${it.timestamp}:${it.city}" } }
+                            },
+                            contentType = { "realtime-event-row" },
+                        ) { row ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                row.forEach { event ->
+                                    Box(modifier = Modifier.weight(1f)) {
+                                        RealtimeEventCard(
+                                            event = event,
+                                            onClickSlug = {
+                                                if (event.slug.isNotBlank()) onOpenLinkAnalytics(event.slug)
+                                            },
+                                        )
+                                    }
+                                }
+                                if (row.size == 1) {
+                                    Spacer(Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    } else {
                         items(
                             items = state.events,
                             key = { it.id.ifBlank { "${it.slug}:${it.timestamp}:${it.city}" } },

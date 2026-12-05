@@ -74,6 +74,7 @@ import cool.sink.mobile.ui.components.SlugFilterRow
 import cool.sink.mobile.ui.components.TrendChartCard
 import cool.sink.mobile.ui.components.WeeklyHeatmapCard
 import cool.sink.mobile.ui.copyToClipboard
+import cool.sink.mobile.ui.layout.LocalAppWidthClass
 import cool.sink.mobile.ui.rememberOpenUrl
 import cool.sink.mobile.ui.vm.AnalyticsViewModel
 import cool.sink.mobile.ui.vm.AnalyticsViewMode
@@ -105,6 +106,8 @@ fun AnalyticsScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
+    val widthClass = LocalAppWidthClass.current
+    val horizontalPadding = widthClass.horizontalPadding
     var qrUrl by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(refreshSignal) {
@@ -179,7 +182,7 @@ fun AnalyticsScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .then(if (!state.isLinkDetail) Modifier.nestedScroll(scrollBehavior.nestedScrollConnection) else Modifier),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
+                contentPadding = PaddingValues(start = horizontalPadding, end = horizontalPadding, top = 6.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 state.link?.let { link ->
@@ -278,27 +281,66 @@ fun AnalyticsScreen(
                     }
                 }
 
-                MetricGroup.entries.forEach { group ->
-                    item(key = "metric-${group.name}", contentType = "metric-group") {
-                        val availableDims = if (state.isLinkDetail && group == MetricGroup.TRAFFIC) {
-                            listOf(MetricDimension.REFERER)
-                        } else {
-                            group.dimensions
+                if (widthClass.isWide) {
+                    MetricGroup.entries.chunked(2).forEachIndexed { rowIndex, rowGroups ->
+                        item(key = "metric-row-$rowIndex", contentType = "metric-group-row") {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                verticalAlignment = Alignment.Top,
+                            ) {
+                                rowGroups.forEach { group ->
+                                    val availableDims = if (state.isLinkDetail && group == MetricGroup.TRAFFIC) {
+                                        listOf(MetricDimension.REFERER)
+                                    } else {
+                                        group.dimensions
+                                    }
+                                    val selectedDim = state.selectedDimensions[group]
+                                        ?.takeIf { it in availableDims }
+                                        ?: availableDims.first()
+                                    Box(modifier = Modifier.weight(1f)) {
+                                        MetricGroupCard(
+                                            group = group,
+                                            dimensions = availableDims,
+                                            selectedDimension = selectedDim,
+                                            items = state.metricsCache[selectedDim],
+                                            loading = selectedDim in state.loadingMetrics || state.loadingLink,
+                                            errorText = state.metricErrors[selectedDim]?.asString(),
+                                            onSelectDimension = { dim -> viewModel.selectDimension(group, dim) },
+                                            onRetry = { viewModel.retryMetric(selectedDim) },
+                                            onSlugClick = if (state.isLinkDetail) null else onOpenLinkAnalytics,
+                                        )
+                                    }
+                                }
+                                if (rowGroups.size == 1) {
+                                    Spacer(Modifier.weight(1f))
+                                }
+                            }
                         }
-                        val selectedDim = state.selectedDimensions[group]
-                            ?.takeIf { it in availableDims }
-                            ?: availableDims.first()
-                        MetricGroupCard(
-                            group = group,
-                            dimensions = availableDims,
-                            selectedDimension = selectedDim,
-                            items = state.metricsCache[selectedDim],
-                            loading = selectedDim in state.loadingMetrics || state.loadingLink,
-                            errorText = state.metricErrors[selectedDim]?.asString(),
-                            onSelectDimension = { dim -> viewModel.selectDimension(group, dim) },
-                            onRetry = { viewModel.retryMetric(selectedDim) },
-                            onSlugClick = if (state.isLinkDetail) null else onOpenLinkAnalytics,
-                        )
+                    }
+                } else {
+                    MetricGroup.entries.forEach { group ->
+                        item(key = "metric-${group.name}", contentType = "metric-group") {
+                            val availableDims = if (state.isLinkDetail && group == MetricGroup.TRAFFIC) {
+                                listOf(MetricDimension.REFERER)
+                            } else {
+                                group.dimensions
+                            }
+                            val selectedDim = state.selectedDimensions[group]
+                                ?.takeIf { it in availableDims }
+                                ?: availableDims.first()
+                            MetricGroupCard(
+                                group = group,
+                                dimensions = availableDims,
+                                selectedDimension = selectedDim,
+                                items = state.metricsCache[selectedDim],
+                                loading = selectedDim in state.loadingMetrics || state.loadingLink,
+                                errorText = state.metricErrors[selectedDim]?.asString(),
+                                onSelectDimension = { dim -> viewModel.selectDimension(group, dim) },
+                                onRetry = { viewModel.retryMetric(selectedDim) },
+                                onSlugClick = if (state.isLinkDetail) null else onOpenLinkAnalytics,
+                            )
+                        }
                     }
                 }
             }
