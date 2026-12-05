@@ -18,6 +18,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -124,6 +129,7 @@ import cool.sink.mobile.ui.components.QrCodeDialog
 import cool.sink.mobile.ui.components.TagPill
 import cool.sink.mobile.ui.components.sinkTextFieldColors
 import cool.sink.mobile.ui.copyToClipboard
+import cool.sink.mobile.ui.layout.LocalAppWidthClass
 import cool.sink.mobile.ui.rememberOpenUrl
 import cool.sink.mobile.ui.shareText
 import cool.sink.mobile.ui.vm.LinksViewModel
@@ -155,6 +161,8 @@ fun LinksScreen(
     val context = LocalContext.current
     val openUrl = rememberOpenUrl()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
+    val widthClass = LocalAppWidthClass.current
+    val horizontalPadding = widthClass.horizontalPadding
 
     var selectedLink by remember { mutableStateOf<Link?>(null) }
     var pendingDelete by remember { mutableStateOf<Link?>(null) }
@@ -212,7 +220,7 @@ fun LinksScreen(
                 onValueChange = viewModel::onQueryChange,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                    .padding(horizontal = horizontalPadding, vertical = 4.dp),
                 placeholder = { Text(stringResource(R.string.search_placeholder)) },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                 trailingIcon = {
@@ -238,7 +246,7 @@ fun LinksScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                        .padding(horizontal = horizontalPadding, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     ChipDropdown(
@@ -331,7 +339,7 @@ fun LinksScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp, vertical = 2.dp),
+                            .padding(horizontal = horizontalPadding, vertical = 2.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -384,14 +392,46 @@ fun LinksScreen(
                                 title = stringResource(R.string.state_no_results),
                                 subtitle = stringResource(R.string.state_no_results_hint),
                             )
+                        } else if (widthClass.isWide) {
+                            LazyVerticalGrid(
+                                columns = GridCells.Adaptive(minSize = 340.dp),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .nestedScroll(scrollBehavior.nestedScrollConnection),
+                                contentPadding = PaddingValues(
+                                    start = horizontalPadding,
+                                    end = horizontalPadding,
+                                    top = 4.dp,
+                                    bottom = 100.dp,
+                                ),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                gridItems(results, key = { it.slug }, contentType = { "search-result" }) { item ->
+                                    SearchResultRow(
+                                        item = item,
+                                        host = state.host,
+                                        onClick = { onEdit(item.slug) },
+                                        onCopy = {
+                                            copyToClipboard(
+                                                context,
+                                                context.getString(R.string.clip_label_short_link),
+                                                shortLinkUrl(state.baseUrl, item.slug, item.domain),
+                                            )
+                                            scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.snackbar_copied)) }
+                                        },
+                                        onAnalytics = { onAnalytics(item.slug) },
+                                    )
+                                }
+                            }
                         } else {
                             LazyColumn(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .nestedScroll(scrollBehavior.nestedScrollConnection),
                                 contentPadding = PaddingValues(
-                                    start = 16.dp,
-                                    end = 16.dp,
+                                    start = horizontalPadding,
+                                    end = horizontalPadding,
                                     top = 4.dp,
                                     bottom = 100.dp,
                                 ),
@@ -438,85 +478,179 @@ fun LinksScreen(
                         onRefresh = { viewModel.refresh(showIndicator = false, fromPull = true) },
                         modifier = Modifier.fillMaxSize(),
                     ) {
-                        val listState = rememberLazyListState()
-                        LaunchedEffect(
-                            listState,
-                            state.listComplete,
-                            state.loadingMore,
-                            state.loadMoreFailed,
-                            state.manualLoadMoreRequired,
-                            state.links.size,
-                        ) {
-                            if (state.listComplete || state.loadingMore || state.loadMoreFailed || state.manualLoadMoreRequired || state.links.isEmpty()) {
-                                return@LaunchedEffect
-                            }
-                            snapshotFlow {
-                                val info = listState.layoutInfo
-                                val total = info.totalItemsCount
-                                val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
-                                total > 0 && lastVisible >= total - 5
-                            }
-                                .distinctUntilChanged()
-                                .collect { shouldLoad ->
-                                    if (shouldLoad) viewModel.loadMore()
+                        if (widthClass.isWide) {
+                            val gridState = rememberLazyGridState()
+                            LaunchedEffect(
+                                gridState,
+                                state.listComplete,
+                                state.loadingMore,
+                                state.loadMoreFailed,
+                                state.manualLoadMoreRequired,
+                                state.links.size,
+                            ) {
+                                if (state.listComplete || state.loadingMore || state.loadMoreFailed || state.manualLoadMoreRequired || state.links.isEmpty()) {
+                                    return@LaunchedEffect
                                 }
-                        }
-
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .nestedScroll(scrollBehavior.nestedScrollConnection),
-                            contentPadding = PaddingValues(
-                                start = 16.dp,
-                                end = 16.dp,
-                                top = 4.dp,
-                                bottom = 100.dp,
-                            ),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            items(state.links, key = { it.slug }, contentType = { "link" }) { link ->
-                                LinkCard(
-                                    link = link,
-                                    host = state.host,
-                                    counters = link.id?.let { state.counters[it] },
-                                    showOwnerControls = state.showOwnerControls,
-                                    onOpen = { selectedLink = link },
-                                    onCopy = { copyLink(link) },
-                                    onOpenTarget = {
-                                        if (!openUrl(link.url)) {
-                                            scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.snackbar_no_browser)) }
-                                        }
-                                    },
-                                    onShare = {
-                                        shareText(context, shortLinkUrl(state.baseUrl, link.slug, link.domain))
-                                    },
-                                    onEdit = { onEdit(link.slug) },
-                                    onAnalytics = { onAnalytics(link.slug) },
-                                    onReassignOwner = { pendingReassignOwner = link },
-                                    onDelete = { pendingDelete = link },
-                                )
+                                snapshotFlow {
+                                    val info = gridState.layoutInfo
+                                    val total = info.totalItemsCount
+                                    val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+                                    total > 0 && lastVisible >= total - 6
+                                }
+                                    .distinctUntilChanged()
+                                    .collect { shouldLoad ->
+                                        if (shouldLoad) viewModel.loadMore()
+                                    }
                             }
-                            if (!state.listComplete) {
-                                item(key = "load-more", contentType = "load-more") {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(16.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        when {
-                                            state.loadingMore -> CircularProgressIndicator(
-                                                modifier = Modifier.size(24.dp),
-                                                strokeWidth = 2.dp,
-                                            )
 
-                                            state.loadMoreFailed -> TextButton(onClick = { viewModel.loadMore() }) {
-                                                Text(stringResource(R.string.action_retry))
+                            LazyVerticalGrid(
+                                state = gridState,
+                                columns = GridCells.Adaptive(minSize = 360.dp),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .nestedScroll(scrollBehavior.nestedScrollConnection),
+                                contentPadding = PaddingValues(
+                                    start = horizontalPadding,
+                                    end = horizontalPadding,
+                                    top = 4.dp,
+                                    bottom = 100.dp,
+                                ),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                gridItems(state.links, key = { it.slug }, contentType = { "link" }) { link ->
+                                    LinkCard(
+                                        link = link,
+                                        host = state.host,
+                                        counters = link.id?.let { state.counters[it] },
+                                        showOwnerControls = state.showOwnerControls,
+                                        onOpen = { selectedLink = link },
+                                        onCopy = { copyLink(link) },
+                                        onOpenTarget = {
+                                            if (!openUrl(link.url)) {
+                                                scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.snackbar_no_browser)) }
                                             }
+                                        },
+                                        onShare = {
+                                            shareText(context, shortLinkUrl(state.baseUrl, link.slug, link.domain))
+                                        },
+                                        onEdit = { onEdit(link.slug) },
+                                        onAnalytics = { onAnalytics(link.slug) },
+                                        onReassignOwner = { pendingReassignOwner = link },
+                                        onDelete = { pendingDelete = link },
+                                    )
+                                }
+                                if (!state.listComplete) {
+                                    item(
+                                        key = "load-more",
+                                        contentType = "load-more",
+                                        span = { GridItemSpan(maxLineSpan) },
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(16.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            when {
+                                                state.loadingMore -> CircularProgressIndicator(
+                                                    modifier = Modifier.size(24.dp),
+                                                    strokeWidth = 2.dp,
+                                                )
 
-                                            state.manualLoadMoreRequired -> TextButton(onClick = { viewModel.loadMore() }) {
-                                                Text(stringResource(R.string.action_load_more))
+                                                state.loadMoreFailed -> TextButton(onClick = { viewModel.loadMore() }) {
+                                                    Text(stringResource(R.string.action_retry))
+                                                }
+
+                                                state.manualLoadMoreRequired -> TextButton(onClick = { viewModel.loadMore() }) {
+                                                    Text(stringResource(R.string.action_load_more))
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            val listState = rememberLazyListState()
+                            LaunchedEffect(
+                                listState,
+                                state.listComplete,
+                                state.loadingMore,
+                                state.loadMoreFailed,
+                                state.manualLoadMoreRequired,
+                                state.links.size,
+                            ) {
+                                if (state.listComplete || state.loadingMore || state.loadMoreFailed || state.manualLoadMoreRequired || state.links.isEmpty()) {
+                                    return@LaunchedEffect
+                                }
+                                snapshotFlow {
+                                    val info = listState.layoutInfo
+                                    val total = info.totalItemsCount
+                                    val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+                                    total > 0 && lastVisible >= total - 5
+                                }
+                                    .distinctUntilChanged()
+                                    .collect { shouldLoad ->
+                                        if (shouldLoad) viewModel.loadMore()
+                                    }
+                            }
+
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .nestedScroll(scrollBehavior.nestedScrollConnection),
+                                contentPadding = PaddingValues(
+                                    start = horizontalPadding,
+                                    end = horizontalPadding,
+                                    top = 4.dp,
+                                    bottom = 100.dp,
+                                ),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                items(state.links, key = { it.slug }, contentType = { "link" }) { link ->
+                                    LinkCard(
+                                        link = link,
+                                        host = state.host,
+                                        counters = link.id?.let { state.counters[it] },
+                                        showOwnerControls = state.showOwnerControls,
+                                        onOpen = { selectedLink = link },
+                                        onCopy = { copyLink(link) },
+                                        onOpenTarget = {
+                                            if (!openUrl(link.url)) {
+                                                scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.snackbar_no_browser)) }
+                                            }
+                                        },
+                                        onShare = {
+                                            shareText(context, shortLinkUrl(state.baseUrl, link.slug, link.domain))
+                                        },
+                                        onEdit = { onEdit(link.slug) },
+                                        onAnalytics = { onAnalytics(link.slug) },
+                                        onReassignOwner = { pendingReassignOwner = link },
+                                        onDelete = { pendingDelete = link },
+                                    )
+                                }
+                                if (!state.listComplete) {
+                                    item(key = "load-more", contentType = "load-more") {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(16.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            when {
+                                                state.loadingMore -> CircularProgressIndicator(
+                                                    modifier = Modifier.size(24.dp),
+                                                    strokeWidth = 2.dp,
+                                                )
+
+                                                state.loadMoreFailed -> TextButton(onClick = { viewModel.loadMore() }) {
+                                                    Text(stringResource(R.string.action_retry))
+                                                }
+
+                                                state.manualLoadMoreRequired -> TextButton(onClick = { viewModel.loadMore() }) {
+                                                    Text(stringResource(R.string.action_load_more))
+                                                }
                                             }
                                         }
                                     }
