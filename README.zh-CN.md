@@ -17,14 +17,14 @@
 - **链接检测**：批量检测目标链接可用性与 HTTP 状态码，可调每批数量与超时时间，支持进度展示、按异常状态码分组筛选及快捷编辑/查看统计/删除。
 - **数据与迁移**：分范围导出短链 JSON、选择文件分批导入（同时兼容标准导出对象与纯短链 JSON 数组）并支持导出失败条目、按时间导出访问日志 CSV、手动触发 R2 备份，以及查看和执行 KV → D1 存储迁移。
 - **快捷操作与应用内浏览器**：复制短链、默认通过应用内浏览器（Custom Tabs，可切换外部浏览器）打开链接、系统分享、展示并保存支持自定义配色的二维码 PNG。
-- **外观与设置**：Android 12+ 默认开启系统动态取色、内置 6 套 Material 3 调色板、跟随系统/浅色/深色主题、每页加载数、实时刷新频率、站点图标开关与缓存清理、Android 13+ 应用语言快捷入口、网页端控制台入口及项目信息。
+- **外观与交互**：采用 Material 3 Expressive 设计语言（`MaterialExpressiveTheme` + 弹簧物理动效）、全透明沉浸式状态栏与无边界顶栏、覆盖导航/开关/下拉刷新/核心操作的原生 Android 触觉反馈、Android 12+ 默认动态取色、内置 6 套 Material 3 调色板、跟随系统/浅色/深色主题、每页加载数、实时刷新频率、站点图标开关与缓存清理、Android 13+ 应用语言快捷入口及网页端控制台入口。
 - **平板与宽屏适配**：宽屏自动切换左侧 `NavigationRail` 侧边导航，短链列表、统计分析、实时流量与链接检测采用响应式多列网格，连接、编辑、数据迁移与设置页采用居中舒适阅读宽度。
 - **多语言界面**：支持英文与简体中文，跟随系统语言切换。
-- **隐私优先**：凭据只保存在本机 DataStore 的私有存储中，不会上传到第三方。
+- **隐私与数据安全**：凭据只保存在本机 DataStore 私有存储中，不会上传至第三方；Android 10+ 卸载时支持选择保留用户数据（`hasFragileUserData`）。
 
 ## 技术栈
 
-- Kotlin 2.0 + Jetpack Compose（Material 3，BOM 2024.12）
+- Kotlin 2.1 + Jetpack Compose（Material 3 Expressive `1.5.0-alpha18`，Compose BOM 2025.10）
 - MVVM：`ViewModel` + `StateFlow` + 手写 `AppContainer`
 - Retrofit + OkHttp + kotlinx.serialization
 - DataStore Preferences（实例地址、令牌、主题）

@@ -17,14 +17,14 @@ A third-party native Android client for [Sink](https://github.com/miantiao-me/Si
 - **Link health check** — batch target URL availability checker with configurable batch size and timeout, progress bar, dynamic status-code filter tabs, and quick edit/analytics/delete actions.
 - **Data & migration** — export links (all/active/expired) as JSON, import links in batches (supporting both Sink export objects and minimal JSON arrays) with validation and failed-item export, export access stats as CSV, trigger manual R2 backup, and run/monitor KV-to-D1 migration.
 - **Quick actions & in-app browser** — copy the short link, open links in an in-app browser (Custom Tabs, with an option for external browser), share with other apps, or show and save a color-customizable QR code PNG.
-- **Appearance & settings** — Material You dynamic color enabled by default on Android 12+, 6 built-in Material 3 tonal palettes, system/light/dark theme switcher, configurable page size, realtime polling interval, favicon toggle & cache cleanup, per-app language shortcut (Android 13+), web dashboard link, and project info.
+- **Appearance & settings** — Material 3 Expressive design (`MaterialExpressiveTheme` + expressive spring motion), immersive edge-to-edge system bars with borderless top bars, native Android haptic feedback across navigation/switches/pull-to-refresh/actions, Material You dynamic color enabled by default on Android 12+, 6 built-in Material 3 tonal palettes, system/light/dark theme switcher, configurable page size, realtime polling interval, favicon toggle & cache cleanup, per-app language shortcut (Android 13+), web dashboard link, and project info.
 - **Tablet & wide-screen layout** — adaptive `NavigationRail`, responsive multi-column grids for Links, Analytics, Realtime, and Link Check, and centered readable containers for Connect, Link Editor, Migrate, and Settings.
 - **Localized UI** — English and Simplified Chinese, following the system language.
-- **Private by default** — credentials stay in the app's private DataStore and are never uploaded anywhere else.
+- **Private & safe by default** — credentials stay in the app's private DataStore and are never uploaded anywhere else; Android 10+ offers to retain user data on uninstall (`hasFragileUserData`).
 
 ## Tech stack
 
-- Kotlin 2.0 + Jetpack Compose (Material 3, BOM 2024.12)
+- Kotlin 2.1 + Jetpack Compose (Material 3 Expressive `1.5.0-alpha18`, Compose BOM 2025.10)
 - MVVM: `ViewModel` + `StateFlow` + a small hand-written `AppContainer`
 - Retrofit + OkHttp + kotlinx.serialization
 - DataStore Preferences (instance URL, token, theme)
