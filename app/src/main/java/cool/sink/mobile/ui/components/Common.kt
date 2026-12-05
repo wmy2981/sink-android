@@ -5,10 +5,12 @@ import android.graphics.Color as AndroidColor
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -40,13 +42,11 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -61,7 +61,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -134,7 +133,8 @@ fun SinkSwitch(
 }
 
 /**
- * Pull-to-refresh container using Material 3 Expressive's native morphing LoadingIndicator.
+ * Pull-to-refresh container using Material 3's native IndicatorBox paired with
+ * CircularWavyProgressIndicator for a clean, smooth MD3 Expressive refresh motion.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -151,18 +151,37 @@ fun SinkPullToRefreshBox(
         modifier = modifier,
         state = state,
         indicator = {
-            PullToRefreshDefaults.LoadingIndicator(
+            PullToRefreshDefaults.IndicatorBox(
                 state = state,
                 isRefreshing = isRefreshing,
                 modifier = Modifier.align(Alignment.TopCenter),
-            )
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ) {
+                Crossfade(
+                    targetState = isRefreshing,
+                    animationSpec = tween(160),
+                    label = "pull-refresh-wavy",
+                ) { refreshing ->
+                    if (refreshing) {
+                        CircularWavyProgressIndicator(
+                            modifier = Modifier.size(28.dp),
+                        )
+                    } else {
+                        CircularWavyProgressIndicator(
+                            progress = { state.distanceFraction.coerceIn(0f, 1f) },
+                            modifier = Modifier.size(28.dp),
+                        )
+                    }
+                }
+            }
         },
         content = content,
     )
 }
 
 /**
- * Material 3 Expressive morphing LoadingIndicator (contained or inline).
+ * Standard Material 3 Expressive CircularWavyProgressIndicator (optionally inside a clean circular
+ * tonal container for prominent full-screen loading states).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -171,9 +190,22 @@ fun SinkLoadingIndicator(
     contained: Boolean = false,
 ) {
     if (contained) {
-        ContainedLoadingIndicator(modifier = modifier)
+        Surface(
+            modifier = modifier,
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 2.dp,
+            shadowElevation = 2.dp,
+        ) {
+            Box(
+                modifier = Modifier.padding(12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularWavyProgressIndicator(modifier = Modifier.size(36.dp))
+            }
+        }
     } else {
-        LoadingIndicator(modifier = modifier)
+        CircularWavyProgressIndicator(modifier = modifier)
     }
 }
 
@@ -199,12 +231,11 @@ fun sinkTextFieldColors(
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SinkLogo(size: Dp = 56.dp, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier.size(size),
-        shape = MaterialShapes.Cookie12Sided.toShape(),
+        shape = CircleShape,
         color = MaterialTheme.colorScheme.primary,
         contentColor = MaterialTheme.colorScheme.onPrimary,
         tonalElevation = 2.dp,
@@ -219,7 +250,6 @@ fun SinkLogo(size: Dp = 56.dp, modifier: Modifier = Modifier) {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun EmptyState(
     icon: ImageVector,
@@ -237,8 +267,8 @@ fun EmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Surface(
-            modifier = Modifier.size(76.dp),
-            shape = MaterialShapes.Cookie9Sided.toShape(),
+            modifier = Modifier.size(72.dp),
+            shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.secondaryContainer,
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         ) {
