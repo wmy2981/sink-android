@@ -76,6 +76,8 @@ import cool.sink.mobile.ui.asString
 import cool.sink.mobile.ui.components.ConfirmDialog
 import cool.sink.mobile.ui.components.EmptyState
 import cool.sink.mobile.ui.components.ErrorBannerCard
+import cool.sink.mobile.ui.layout.CenteredContentBox
+import cool.sink.mobile.ui.layout.LocalAppWidthClass
 import cool.sink.mobile.ui.rememberOpenUrl
 import cool.sink.mobile.ui.vm.LinkCheckTab
 import cool.sink.mobile.ui.vm.LinkCheckViewModel
@@ -98,6 +100,7 @@ fun LinkCheckScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
+    val widthClass = LocalAppWidthClass.current
 
     var showClearDialog by remember { mutableStateOf(false) }
     var pendingDeleteSlug by remember { mutableStateOf<String?>(null) }
@@ -125,14 +128,22 @@ fun LinkCheckScreen(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .nestedScroll(scrollBehavior.nestedScrollConnection),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+        CenteredContentBox(
+            maxWidth = 960.dp,
+            modifier = Modifier.padding(innerPadding),
         ) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .nestedScroll(scrollBehavior.nestedScrollConnection),
+                contentPadding = PaddingValues(
+                    start = widthClass.horizontalPadding,
+                    end = widthClass.horizontalPadding,
+                    top = 6.dp,
+                    bottom = 24.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
             item(key = "config") {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
@@ -308,6 +319,33 @@ fun LinkCheckScreen(
                             subtitle = stringResource(R.string.check_no_abnormal_hint),
                         )
                     }
+                } else if (widthClass.isWide) {
+                    val rows = filtered.chunked(2)
+                    items(rows, key = { row -> row.joinToString(",") { it.slug } }, contentType = { "check-result-row" }) { row ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            row.forEach { item ->
+                                Box(modifier = Modifier.weight(1f)) {
+                                    LinkCheckResultCard(
+                                        item = item,
+                                        onOpenUrl = {
+                                            if (!openUrl(item.url)) {
+                                                scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.snackbar_no_browser)) }
+                                            }
+                                        },
+                                        onEdit = { onEditLink(item.slug) },
+                                        onAnalytics = { onAnalyticsLink(item.slug) },
+                                        onDelete = { pendingDeleteSlug = item.slug },
+                                    )
+                                }
+                            }
+                            if (row.size == 1) {
+                                Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
                 } else {
                     items(filtered, key = { it.slug }, contentType = { "check-result" }) { item ->
                         LinkCheckResultCard(
@@ -331,6 +369,7 @@ fun LinkCheckScreen(
                         subtitle = stringResource(R.string.check_idle_hint),
                     )
                 }
+            }
             }
         }
     }
