@@ -82,6 +82,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import cool.sink.mobile.R
 import cool.sink.mobile.data.SinkRepository
 import cool.sink.mobile.ui.asString
+import cool.sink.mobile.ui.rememberAppHaptics
 import cool.sink.mobile.ui.components.ConfirmDialog
 import cool.sink.mobile.ui.components.CountryPickerDialog
 import cool.sink.mobile.ui.components.EditorSection
@@ -116,6 +117,7 @@ fun LinkEditScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val haptics = rememberAppHaptics()
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
@@ -245,7 +247,7 @@ fun LinkEditScreen(
                             strokeWidth = 2.dp,
                         )
                     } else {
-                        TextButton(onClick = viewModel::save, enabled = !state.loading) {
+                        TextButton(onClick = { haptics.confirm(); viewModel.save() }, enabled = !state.loading) {
                             Text(stringResource(R.string.action_save), style = MaterialTheme.typography.titleSmall)
                         }
                     }
@@ -330,14 +332,14 @@ fun LinkEditScreen(
                     } else {
                         {
                             Row {
-                                IconButton(onClick = viewModel::generateRandomSlug) {
+                                IconButton(onClick = { haptics.tick(); viewModel.generateRandomSlug() }) {
                                     Icon(
                                         Icons.Rounded.Shuffle,
                                         contentDescription = stringResource(R.string.action_random_slug),
                                     )
                                 }
                                 IconButton(
-                                    onClick = viewModel::generateSlugWithAi,
+                                    onClick = { haptics.confirm(); viewModel.generateSlugWithAi() },
                                     enabled = !state.generatingSlug,
                                 ) {
                                     if (state.generatingSlug) {
@@ -400,7 +402,7 @@ fun LinkEditScreen(
                                 state.configuredDomains.forEach { domain ->
                                     FilterChip(
                                         selected = state.domain.equals(domain, ignoreCase = true),
-                                        onClick = { viewModel.onDomainChange(domain) },
+                                        onClick = { haptics.tick(); viewModel.onDomainChange(domain) },
                                         label = { Text(domain) },
                                     )
                                 }
@@ -462,7 +464,7 @@ fun LinkEditScreen(
                             state.tags.forEach { tag ->
                                 InputChip(
                                     selected = true,
-                                    onClick = { viewModel.removeTag(tag) },
+                                    onClick = { haptics.tick(); viewModel.removeTag(tag) },
                                     label = { Text(tag) },
                                     trailingIcon = {
                                         Icon(
@@ -507,7 +509,7 @@ fun LinkEditScreen(
                             suggestions.forEach { tag ->
                                 FilterChip(
                                     selected = false,
-                                    onClick = { viewModel.toggleTag(tag) },
+                                    onClick = { haptics.tick(); viewModel.toggleTag(tag) },
                                     label = { Text(tag) },
                                 )
                             }
@@ -582,7 +584,7 @@ fun LinkEditScreen(
                         trailingIcon = {
                             when {
                                 state.hasStoredPassword && state.passwordInput == null -> {
-                                    TextButton(onClick = viewModel::clearPassword) {
+                                    TextButton(onClick = { haptics.reject(); viewModel.clearPassword() }) {
                                         Text(stringResource(R.string.action_clear_password))
                                     }
                                 }
@@ -612,7 +614,7 @@ fun LinkEditScreen(
                         supportingText = { Text(stringResource(R.string.field_title_hint)) },
                         trailingIcon = {
                             IconButton(
-                                onClick = viewModel::generateSocialPreviewWithAi,
+                                onClick = { haptics.confirm(); viewModel.generateSocialPreviewWithAi() },
                                 enabled = !state.generatingOg,
                             ) {
                                 if (state.generatingOg) {
