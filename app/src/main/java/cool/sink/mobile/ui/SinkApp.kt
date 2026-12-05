@@ -2,9 +2,12 @@ package cool.sink.mobile.ui
 
 import android.net.Uri
 import androidx.annotation.StringRes
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
@@ -26,7 +29,12 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.FactCheck
 import androidx.compose.material.icons.automirrored.rounded.FactCheck
+import androidx.compose.material.icons.outlined.Analytics
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.rounded.Analytics
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Link
@@ -96,16 +104,24 @@ private object Routes {
 private data class TopLevelDestination(
     val route: String,
     @StringRes val labelRes: Int,
-    val icon: ImageVector,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector,
 )
 
 private val TopLevelDestinations = listOf(
-    TopLevelDestination(Routes.LINKS, R.string.nav_links, Icons.Rounded.Link),
-    TopLevelDestination(Routes.ANALYTICS, R.string.nav_analytics, Icons.Rounded.Analytics),
-    TopLevelDestination(Routes.REALTIME, R.string.nav_realtime, Icons.Rounded.Bolt),
-    TopLevelDestination(Routes.CHECK, R.string.nav_check, Icons.AutoMirrored.Rounded.FactCheck),
-    TopLevelDestination(Routes.MIGRATE, R.string.nav_migrate, Icons.Rounded.Storage),
+    TopLevelDestination(Routes.LINKS, R.string.nav_links, Icons.Rounded.Link, Icons.Outlined.Link),
+    TopLevelDestination(Routes.ANALYTICS, R.string.nav_analytics, Icons.Rounded.Analytics, Icons.Outlined.Analytics),
+    TopLevelDestination(Routes.REALTIME, R.string.nav_realtime, Icons.Rounded.Bolt, Icons.Outlined.Bolt),
+    TopLevelDestination(
+        Routes.CHECK,
+        R.string.nav_check,
+        Icons.AutoMirrored.Rounded.FactCheck,
+        Icons.AutoMirrored.Outlined.FactCheck,
+    ),
+    TopLevelDestination(Routes.MIGRATE, R.string.nav_migrate, Icons.Rounded.Storage, Icons.Outlined.Storage),
 )
+
+private val M3StandardEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
 val LocalSettings = compositionLocalOf { Settings() }
 
@@ -157,18 +173,20 @@ fun SinkApp(container: AppContainer) {
                         .fillMaxSize()
                         .clipToBounds(),
                     enterTransition = {
-                        slideInHorizontally(animationSpec = tween(240)) { fullWidth -> fullWidth }
+                        slideInHorizontally(animationSpec = tween(280, easing = M3StandardEasing)) { fullWidth -> fullWidth } +
+                            fadeIn(animationSpec = tween(200, easing = M3StandardEasing))
                     },
                     exitTransition = {
-                        slideOutHorizontally(animationSpec = tween(240)) { fullWidth -> -fullWidth / 4 } +
-                            fadeOut(animationSpec = tween(180))
+                        slideOutHorizontally(animationSpec = tween(280, easing = M3StandardEasing)) { fullWidth -> -fullWidth / 4 } +
+                            fadeOut(animationSpec = tween(180, easing = M3StandardEasing))
                     },
                     popEnterTransition = {
-                        slideInHorizontally(animationSpec = tween(240)) { fullWidth -> -fullWidth / 4 } +
-                            fadeIn(animationSpec = tween(180))
+                        slideInHorizontally(animationSpec = tween(280, easing = M3StandardEasing)) { fullWidth -> -fullWidth / 4 } +
+                            fadeIn(animationSpec = tween(200, easing = M3StandardEasing))
                     },
                     popExitTransition = {
-                        slideOutHorizontally(animationSpec = tween(240)) { fullWidth -> fullWidth }
+                        slideOutHorizontally(animationSpec = tween(280, easing = M3StandardEasing)) { fullWidth -> fullWidth } +
+                            fadeOut(animationSpec = tween(180, easing = M3StandardEasing))
                     },
                 ) {
                     composable(Routes.CONNECT) {
@@ -281,6 +299,7 @@ private fun MainShell(
     onSettings: () -> Unit,
 ) {
     val widthClass = LocalAppWidthClass.current
+    val haptics = rememberAppHaptics()
     val topLevelNavController = rememberNavController()
     val backStackEntry by topLevelNavController.currentBackStackEntryAsState()
 
@@ -289,10 +308,16 @@ private fun MainShell(
             navController = topLevelNavController,
             startDestination = Routes.LINKS,
             modifier = modifier.clipToBounds(),
-            enterTransition = { fadeIn(animationSpec = tween(180)) },
-            exitTransition = { fadeOut(animationSpec = tween(150)) },
-            popEnterTransition = { fadeIn(animationSpec = tween(180)) },
-            popExitTransition = { fadeOut(animationSpec = tween(150)) },
+            enterTransition = {
+                fadeIn(animationSpec = tween(200, easing = M3StandardEasing)) +
+                    scaleIn(initialScale = 0.98f, animationSpec = tween(200, easing = M3StandardEasing))
+            },
+            exitTransition = { fadeOut(animationSpec = tween(140, easing = M3StandardEasing)) },
+            popEnterTransition = {
+                fadeIn(animationSpec = tween(200, easing = M3StandardEasing)) +
+                    scaleIn(initialScale = 0.98f, animationSpec = tween(200, easing = M3StandardEasing))
+            },
+            popExitTransition = { fadeOut(animationSpec = tween(140, easing = M3StandardEasing)) },
         ) {
             composable(Routes.LINKS) {
                 LinksScreen(
@@ -360,12 +385,21 @@ private fun MainShell(
                         } == true
                         NavigationRailItem(
                             selected = selected,
-                            onClick = { topLevelNavController.navigateTopLevel(destination.route) },
+                            onClick = {
+                                if (!selected) haptics.tick()
+                                topLevelNavController.navigateTopLevel(destination.route)
+                            },
                             icon = {
-                                Icon(
-                                    imageVector = destination.icon,
-                                    contentDescription = null,
-                                )
+                                Crossfade(
+                                    targetState = selected,
+                                    animationSpec = tween(150),
+                                    label = "rail-icon-${destination.route}",
+                                ) { isSelected ->
+                                    Icon(
+                                        imageVector = if (isSelected) destination.selectedIcon else destination.unselectedIcon,
+                                        contentDescription = null,
+                                    )
+                                }
                             },
                             label = {
                                 Text(
@@ -403,12 +437,21 @@ private fun MainShell(
                         } == true
                         NavigationBarItem(
                             selected = selected,
-                            onClick = { topLevelNavController.navigateTopLevel(destination.route) },
+                            onClick = {
+                                if (!selected) haptics.tick()
+                                topLevelNavController.navigateTopLevel(destination.route)
+                            },
                             icon = {
-                                Icon(
-                                    imageVector = destination.icon,
-                                    contentDescription = null,
-                                )
+                                Crossfade(
+                                    targetState = selected,
+                                    animationSpec = tween(150),
+                                    label = "bar-icon-${destination.route}",
+                                ) { isSelected ->
+                                    Icon(
+                                        imageVector = if (isSelected) destination.selectedIcon else destination.unselectedIcon,
+                                        contentDescription = null,
+                                    )
+                                }
                             },
                             label = {
                                 Text(
